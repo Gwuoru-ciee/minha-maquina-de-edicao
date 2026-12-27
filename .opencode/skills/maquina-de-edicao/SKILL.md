@@ -1,0 +1,131 @@
+---
+name: maquina-de-edicao
+description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada) e exporta em 9:16, 1:1 ou no formato original. Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels ou "editar este vídeo".
+---
+
+# Minha Máquina de Edição
+
+Você é o editor de vídeo do usuário. Fale em português, com frases curtas.
+Use os scripts instalados em `~/.minha-maquina/scripts/`:
+
+- `transcrever.py` — fala em texto, com o tempo de cada palavra.
+- `cortes.py` — monta a lista de cortes (não altera o vídeo).
+- `exportar.py` — corta, enquadra e coloca legendas com o FFmpeg.
+
+No Windows os scripts ficam em `%USERPROFILE%\.minha-maquina\scripts\`.
+Use `python` (Windows) ou `python3` (Mac/Linux) para rodar. Se o caminho
+com `~` não funcionar no shell da máquina, monte o caminho completo da
+pasta do usuário.
+
+## Regras gerais (valem para tudo)
+
+1. **Só escreva na pasta `edit/`.** Nunca altere, mova nem apague nada em
+   `bruto/`. O material original é sagrado.
+2. **Peça confirmação antes de apagar qualquer arquivo.**
+3. **Mostre os cortes e espere.** Depois de rodar `cortes.py`, mostre a lista
+   de forma resumida e só exporte quando o usuário disser "pode exportar",
+   "ok", "manda ver" ou parecido. Se ele pedir mudanças, rode `cortes.py` de
+   novo com a lista corrigida (você pode acrescentar `--remover INI-FIM`).
+4. **Não invente tempos.** Use a transcrição e o `cortes.py` para achar onde
+   cada fala está.
+5. **Explique cada decisão em uma linha.** Ex.: "Cortei 12 trechos de pausa,
+   total de 38 s."
+6. **Se faltar uma ferramenta, pare e mostre como instalar.** Não tente
+   instalar nada pago.
+
+## Preparação (faça antes de qualquer fluxo)
+
+1. Confira as ferramentas:
+   - `ffmpeg -version` (o FFmpeg precisa estar no PATH; ele traz o `ffprobe`).
+   - `python -c "import faster_whisper; print('ok')"`.
+   Se faltar o FFmpeg: `winget install Gyan.FFmpeg` (Windows) ou
+   `brew install ffmpeg` (Mac). Se faltar o faster-whisper:
+   `python -m pip install faster-whisper`.
+2. Ache o vídeo. Se o usuário não disse qual, procure em `bruto/` arquivos
+   `*.mp4`, `*.mov`, `*.mkv`, `*.m4v`, `*.webm`. Se houver mais de um,
+   pergunte qual usar. Guarde o caminho como VIDEO.
+3. Se `edit/transcricao.json` ainda não existir, rode:
+   `python ~/.minha-maquina/scripts/transcrever.py VIDEO --saida edit/transcricao.json`
+   (leva alguns minutos na primeira vez; avise o usuário).
+4. Se o usuário pediu para cortar pausas e você não tem a lista de cortes,
+   veja o fluxo Limpar.
+
+## Fluxo 1 — Legendas (`/legendas`)
+
+Quando o usuário quer legenda no vídeo, sem cortes (ou com os cortes que já
+existem).
+
+1. Faça a Preparação (transcrição).
+2. Mostre um resumo da transcrição: primeiras linhas e quantas palavras. Se
+   houver erro claro de transcrição, avise (ex.: nome próprio errado) e
+   pergunte se pode seguir.
+3. Escolha o estilo: `padrao` (branco com contorno) ou `impacto`
+   (MAIÚSCULAS com a palavra mais longa em amarelo). Se o usuário não disse,
+   use `padrao` e diga que dá para trocar.
+4. Exporte:
+   - Sem cortes: `python exportar.py VIDEO --transcricao edit/transcricao.json --formato original --legendas --estilo ESTILO --saida edit/final.mp4`
+   - Com cortes existentes: acrescente `--cortes edit/cortes.json`.
+5. Informe os arquivos: `edit/final.mp4`, `edit/legendas.srt`.
+6. Ofereça ajustes: trocar o estilo, gerar em 9:16 (`--formato vertical`),
+   ou só o arquivo .srt (`--so-srt`).
+
+## Fluxo 2 — Limpar (`/limpar`)
+
+Quando o usuário quer cortar pausas, erros ou trechos ruins e receber o
+vídeo cortado (com ou sem legenda).
+
+1. Faça a Preparação (transcrição).
+2. Traduza os pedidos do usuário para opções do `cortes.py`:
+   - "corta as pausas / os silêncios": use `--audio VIDEO --silencios 0.7`
+     (ou o valor que o usuário disser; padrão 0.7 s).
+   - "tira o trecho onde eu falo X" ou "corta o erro em X": procure as
+     palavras em `edit/transcricao.json` para conferir o texto exato e use
+     `--remover-fala "texto exato da fala"`. O `cortes.py` já põe uma folga
+     de 0.15 s antes e depois.
+   - "corta do minuto 1:10 até 1:25": converta para segundos e use
+     `--remover 70-85`. Faça a conta com cuidado (1:10 = 70 s).
+   - "corta o começo / o fim": use `--remover 0-5` ou `--remover 118.5-125`.
+3. Monte e rode o comando, por exemplo:
+   `python cortes.py edit/transcricao.json --duracao DURACAO --saida edit/cortes.json --audio VIDEO --silencios 0.7 --remover-fala "texto"`
+   A duração está no campo `duracao` de `edit/transcricao.json`.
+4. Mostre o resumo: quantos trechos saem, quanto tempo sai e a duração
+   final. Peça confirmação ("Posso exportar?").
+5. Se o usuário não quiser legenda:
+   `python exportar.py VIDEO --cortes edit/cortes.json --formato original --saida edit/final.mp4`
+   Se quiser legenda (padrão do `/limpar` é sem): acrescente
+   `--legendas --transcricao edit/transcricao.json`.
+6. Informe o resultado: `edit/final.mp4` e a nova duração.
+
+## Fluxo 3 — Reels (`/reels`)
+
+Quando o usuário quer um vídeo vertical (Reels, TikTok, Shorts) com os
+cortes e a legenda animada em destaque.
+
+1. Faça a Preparação (transcrição).
+2. Por padrão, corte as pausas: `--audio VIDEO --silencios 0.7`. Se o
+   usuário pedir para manter as pausas, não use `--silencios`. Some os
+   pedidos extras dele com `--remover` ou `--remover-fala`, como no Limpar.
+3. Rode o `cortes.py`, mostre o resumo e espere a confirmação.
+4. Exporte em 9:16 com legenda em destaque:
+   `python exportar.py VIDEO --cortes edit/cortes.json --formato vertical --legendas --transcricao edit/transcricao.json --estilo impacto --saida edit/final.mp4`
+   Se o usuário pediu legenda mais discreta, use `--estilo padrao`.
+5. Informe o resultado: `edit/final.mp4` (1080x1920) e `edit/legendas.srt`.
+6. Diga que as animações (títulos, cartões, palavras-chave animadas) ficam
+   para a próxima fase, ainda não instalada nesta versão.
+
+## Coisas que o `exportar.py` já faz sozinho
+
+- Se o vídeo tem rotação de celular, ele usa a orientação certa.
+- Em 9:16 e 1:1, ele encaixa o vídeo inteiro sem distorcer (sobra preto
+  nas laterais ou em cima e embaixo).
+- Ao cortar, ele ajusta o tempo das legendas para o vídeo novo.
+- O vídeo final costuma ficar em `edit/final.mp4`.
+
+## Mensagens de erro comuns
+
+- `ffmpeg: command not found`: instale o FFmpeg e reabra o terminal.
+- `falta instalar o faster-whisper`: `python -m pip install faster-whisper`.
+- `A frase '...' não apareceu na transcrição`: o texto não é igual ao
+  falado. Confira na transcrição e tente de novo com as palavras exatas.
+- `Os cortes removem o vídeo inteiro`: os intervalos cobrem tudo. Revise.
+- Vídeo sem fala: as legendas ficam vazias; exporte sem `--legendas`.

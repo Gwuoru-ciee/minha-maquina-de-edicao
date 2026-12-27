@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Instala a Minha Máquina de Edição para o seu usuário (Mac e Linux).
+# Uso: bash instalar.sh
+set -uo pipefail
+
+ORIGEM="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DESTINO="$HOME/.minha-maquina"
+CONFIG_OPENCODE="$HOME/.config/opencode"
+falhas=0
+
+ok()    { printf '  [ok] %s\n' "$1"; }
+falta() { printf '  [falta] %s\n' "$1"; falhas=$((falhas + 1)); }
+
+echo "== Minha Maquina de Edicao: instalacao =="
+
+# 1) Ferramentas
+if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+  ok "FFmpeg ($(ffmpeg -version 2>/dev/null | head -1 | cut -d' ' -f1-3))"
+else
+  falta "FFmpeg. Instale com: brew install ffmpeg (Mac) ou pelo gerenciador de pacotes da sua distribuicao (Linux)"
+fi
+
+PY="$(command -v python3 || command -v python || true)"
+if [ -z "$PY" ]; then
+  falta "Python 3.10 ou mais novo. Instale com: brew install python (Mac)"
+else
+  if "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    ok "Python $("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+  else
+    falta "Python 3.10 ou mais novo (encontrado: $("$PY" --version 2>&1)). Instale com: brew install python (Mac)"
+  fi
+fi
+
+if [ -n "$PY" ] && "$PY" -c 'import faster_whisper' >/dev/null 2>&1; then
+  ok "faster-whisper"
+elif [ -n "$PY" ]; then
+  echo "  [falta] faster-whisper. Tentando instalar para o seu usuario..."
+  if "$PY" -m pip install --user faster-whisper >/dev/null 2>&1 && "$PY" -c 'import faster_whisper' >/dev/null 2>&1; then
+    ok "faster-whisper (instalado agora)"
+  else
+    echo "  Nao consegui instalar sozinho. Rode: $PY -m pip install faster-whisper"
+    echo "  (Se o sistema bloquear, crie um ambiente: $PY -m venv ~/.minha-maquina/venv && ~/.minha-maquina/venv/bin/pip install faster-whisper)"
+    falhas=$((falhas + 1))
+  fi
+fi
+
+# 2) Scripts
+mkdir -p "$DESTINO/scripts"
+cp "$ORIGEM/scripts/"*.py "$DESTINO/scripts/"
+chmod +x "$DESTINO/scripts/"*.py
+ok "Scripts copiados para $DESTINO/scripts"
+
+# 3) Comandos e skill do OpenCode
+mkdir -p "$CONFIG_OPENCODE/commands" "$CONFIG_OPENCODE/skills"
+rm -rf "$CONFIG_OPENCODE/skills/maquina-de-edicao"
+cp -R "$ORIGEM/.opencode/skills/maquina-de-edicao" "$CONFIG_OPENCODE/skills/"
+cp "$ORIGEM/.opencode/commands/"*.md "$CONFIG_OPENCODE/commands/"
+ok "Comandos /legendas, /limpar e /reels instalados para o OpenCode"
+
+# 4) Claude Code, se existir na maquina
+if [ -d "$HOME/.claude" ]; then
+  mkdir -p "$HOME/.claude/skills" "$HOME/.claude/commands"
+  rm -rf "$HOME/.claude/skills/maquina-de-edicao"
+  cp -R "$ORIGEM/.opencode/skills/maquina-de-edicao" "$HOME/.claude/skills/"
+  cp "$ORIGEM/.opencode/commands/"*.md "$HOME/.claude/commands/"
+  ok "Tambem instalei para o Claude Code"
+fi
+
+echo
+if [ "$falhas" -gt 0 ]; then
+  echo "Atencao: $falhas ferramenta(s) faltando. Resolva os itens [falta] acima e rode o instalador de novo."
+else
+  echo "Tudo pronto."
+fi
+echo
+echo "Como usar:"
+echo "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto/"
+echo "  2. Abra o terminal nessa pasta e rode: opencode"
+echo "  3. Digite /reels, /legendas ou /limpar"
