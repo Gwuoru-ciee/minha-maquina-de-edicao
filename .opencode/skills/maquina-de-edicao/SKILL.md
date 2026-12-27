@@ -1,6 +1,6 @@
 ---
 name: maquina-de-edicao
-description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada) e exporta em 9:16, 1:1 ou no formato original. Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels ou "editar este vídeo".
+description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original e gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira). Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere ou "editar este vídeo".
 ---
 
 # Minha Máquina de Edição
@@ -11,6 +11,7 @@ Use os scripts instalados em `~/.minha-maquina/scripts/`:
 - `transcrever.py` — fala em texto, com o tempo de cada palavra.
 - `cortes.py` — monta a lista de cortes (não altera o vídeo).
 - `exportar.py` — corta, enquadra e coloca legendas com o FFmpeg.
+- `premiere.py` — gera `premiere.xml` para abrir no Adobe Premiere (um vídeo cortado ou todos os arquivos de uma pasta).
 
 No Windows os scripts ficam em `%USERPROFILE%\.minha-maquina\scripts\`.
 Use `python` (Windows) ou `python3` (Mac/Linux) para rodar. Se o caminho
@@ -67,7 +68,8 @@ existem).
    - Com cortes existentes: acrescente `--cortes edit/cortes.json`.
 5. Informe os arquivos: `edit/final.mp4`, `edit/legendas.srt`.
 6. Ofereça ajustes: trocar o estilo, gerar em 9:16 (`--formato vertical`),
-   ou só o arquivo .srt (`--so-srt`).
+   ou só o arquivo .srt (`--so-srt`). Se o usuário quiser mexer no Premiere,
+   ofereça o fluxo Premiere (Fluxo 4).
 
 ## Fluxo 2 — Limpar (`/limpar`)
 
@@ -94,7 +96,8 @@ vídeo cortado (com ou sem legenda).
    `python exportar.py VIDEO --cortes edit/cortes.json --formato original --saida edit/final.mp4`
    Se quiser legenda (padrão do `/limpar` é sem): acrescente
    `--legendas --transcricao edit/transcricao.json`.
-6. Informe o resultado: `edit/final.mp4` e a nova duração.
+6. Informe o resultado: `edit/final.mp4` e a nova duração. Se o usuário
+   quiser mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4).
 
 ## Fluxo 3 — Reels (`/reels`)
 
@@ -111,7 +114,36 @@ cortes e a legenda animada em destaque.
    Se o usuário pediu legenda mais discreta, use `--estilo padrao`.
 5. Informe o resultado: `edit/final.mp4` (1080x1920) e `edit/legendas.srt`.
 6. Diga que as animações (títulos, cartões, palavras-chave animadas) ficam
-   para a próxima fase, ainda não instalada nesta versão.
+   para a próxima fase, ainda não instalada nesta versão. Se o usuário quiser
+   mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4).
+
+## Fluxo 4 — Premiere (`/premiere`)
+
+Quando o usuário quer abrir o material no Adobe Premiere Pro, ou dar uma pasta
+e levar todos os arquivos dela para o Premiere.
+
+1. Diga em uma frase: o arquivo gerado é um XML que o Premiere importa em
+   Arquivo > Importar (File > Import) e vira uma sequência editável. Não é um
+   `.prproj`.
+2. Descubra a entrada:
+   - Se o usuário deu uma pasta (ex.: `C:\Videos\MeusClipes` ou `~/clipes`),
+     use esse caminho como está.
+   - Se não deu, use a pasta atual (a mesma do projeto em `bruto/`).
+3. Rode:
+   - Pasta (todos os vídeos, áudios e imagens dela e das subpastas, menos
+     `edit/`):
+     `python ~/.minha-maquina/scripts/premiere.py "PASTA"`
+     O XML fica em `PASTA/edit/premiere.xml`. Para outro lugar, acrescente
+     `--saida CAMINHO`.
+   - Um vídeo com os cortes já feitos e as legendas como marcadores:
+     `python ~/.minha-maquina/scripts/premiere.py VIDEO --cortes edit/cortes.json --transcricao edit/transcricao.json --saida edit/premiere.xml`
+4. Mostre o que entrou: quantos arquivos (ou trechos), a duração e onde o XML
+   ficou.
+5. Ensine o caminho no Premiere: Arquivo > Importar, escolher o XML. Avise
+   para não mover os arquivos originais; se o Premiere pedir para localizar a
+   mídia, aponte para a pasta original.
+6. Se der erro de pasta sem arquivos, confira o caminho; o próprio script
+   lista as extensões aceitas.
 
 ## Coisas que o `exportar.py` já faz sozinho
 
