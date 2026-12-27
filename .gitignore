@@ -1,0 +1,13 @@
+# pastas de trabalho do usuário (nunca subir vídeos para o Git)
+bruto/
+edit/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# sistema
+.DS_Store
+Thumbs.db
