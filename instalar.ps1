@@ -61,7 +61,7 @@ $skillDest = Join-Path $ConfigOpencode "skills\maquina-de-edicao"
 if (Test-Path $skillDest) { Remove-Item -Recurse -Force $skillDest }
 Copy-Item -Recurse (Join-Path $Origem ".opencode\skills\maquina-de-edicao") $skillDest
 Copy-Item (Join-Path $Origem ".opencode\commands\*.md") (Join-Path $ConfigOpencode "commands") -Force
-Ok "Comandos /legendas, /limpar e /reels instalados para o OpenCode"
+Ok "Comandos /legendas, /limpar, /reels e /premiere instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 $claude = Join-Path $HOME ".claude"
@@ -84,4 +84,4 @@ Write-Host ""
 Write-Host "Como usar:"
 Write-Host "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto\"
 Write-Host "  2. Abra o terminal nessa pasta e rode: opencode"
-Write-Host "  3. Digite /reels, /legendas ou /limpar"
+Write-Host "  3. Digite /reels, /legendas, /limpar ou /premiere"

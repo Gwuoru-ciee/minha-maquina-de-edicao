@@ -5,7 +5,8 @@ Guia curto para agentes de IA que forem mexer neste repositório.
 ## O que é
 
 Conjunto de comandos e uma skill para o OpenCode (e Claude Code) que editam
-vídeo com FFmpeg. Três comandos: `/legendas`, `/limpar`, `/reels`.
+vídeo com FFmpeg. Quatro comandos: `/legendas`, `/limpar`, `/reels` e
+`/premiere`.
 
 ## Regras do projeto
 
@@ -27,6 +28,13 @@ vídeo com FFmpeg. Três comandos: `/legendas`, `/limpar`, `/reels`.
   (tempos em segundos, do vídeo original).
 - `edit/cortes.json`: `{duracao, manter: [{inicio, fim}], removido: [{inicio, fim}], total_manter, total_remover}`
 - `exportar.py` gera: `edit/final.mp4`, `edit/legendas.srt`, `edit/legendas.ass`.
+- `premiere.py` gera: `edit/premiere.xml` (ou `PASTA/edit/premiere.xml` quando a
+  entrada é uma pasta). É Final Cut Pro 7 XML (`xmeml` v4), que o Premiere
+  importa em Arquivo > Importar. Não é um `.prproj`. Com um vídeo e
+  `--cortes`, usa os trechos de `manter`; com `--transcricao`, cada legenda
+  vira um `<marker>` da sequência. Sem `--cortes`, todos os arquivos de mídia
+  da pasta (e subpastas, menos `edit/`) entram um depois do outro, em ordem de
+  nome.
 
 ## Como testar
 
@@ -47,6 +55,15 @@ python3 scripts/exportar.py /tmp/teste.mp4 --cortes /tmp/out/cortes.json --forma
 
 Confira o resultado com `ffprobe` (duração e resolução).
 
+Para o Premiere, dá para testar sem o Premiere: gere o XML e confira as
+regras do formato (end - start == out - in, in/out dentro da duração do
+arquivo, sequência sem sobreposição, links dos clipitems simétricos):
+
+```bash
+python3 scripts/premiere.py /tmp/out --saida /tmp/out/premiere.xml
+python3 scripts/premiere.py /tmp/teste.mp4 --cortes /tmp/out/cortes.json --saida /tmp/out/premiere.xml
+```
+
 ## Instalação para o usuário
 
 `instalar.sh` (Mac/Linux) e `instalar.ps1` (Windows) copiam:
@@ -54,6 +71,9 @@ Confira o resultado com `ffprobe` (duração e resolução).
 - `scripts/*.py` → `~/.minha-maquina/scripts/`
 - `.opencode/skills/maquina-de-edicao/` → `~/.config/opencode/skills/` (e `~/.claude/skills/` se existir)
 - `.opencode/commands/*.md` → `~/.config/opencode/commands/` (e `~/.claude/commands/` se existir)
+
+Os instaladores copiam todos os `.md` de `commands/` e todos os `.py` de
+`scripts/`; não precisa mudar nada neles ao acrescentar um comando ou script.
 
 Se mudar o nome ou o caminho de um script, atualize a skill e o README junto.
 

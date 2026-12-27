@@ -55,7 +55,7 @@ mkdir -p "$CONFIG_OPENCODE/commands" "$CONFIG_OPENCODE/skills"
 rm -rf "$CONFIG_OPENCODE/skills/maquina-de-edicao"
 cp -R "$ORIGEM/.opencode/skills/maquina-de-edicao" "$CONFIG_OPENCODE/skills/"
 cp "$ORIGEM/.opencode/commands/"*.md "$CONFIG_OPENCODE/commands/"
-ok "Comandos /legendas, /limpar e /reels instalados para o OpenCode"
+ok "Comandos /legendas, /limpar, /reels e /premiere instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 if [ -d "$HOME/.claude" ]; then
@@ -76,4 +76,4 @@ echo
 echo "Como usar:"
 echo "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto/"
 echo "  2. Abra o terminal nessa pasta e rode: opencode"
-echo "  3. Digite /reels, /legendas ou /limpar"
+echo "  3. Digite /reels, /legendas, /limpar ou /premiere"
