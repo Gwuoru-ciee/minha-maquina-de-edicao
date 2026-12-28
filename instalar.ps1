@@ -85,13 +85,31 @@ if (Test-Path $fonteDest) {
   Write-Host "  [aviso] Nao consegui baixar a fonte Inter Bold. O estilo documentario usa Arial ate a fonte existir (o exportar tenta baixar de novo)."
 }
 
+# 2b) Biblioteca de musicas (CC0)
+$musicasDest = Join-Path $Destino "musicas"
+New-Item -ItemType Directory -Force -Path $musicasDest | Out-Null
+if (Test-Path (Join-Path $Origem "musicas\catalogo.json")) {
+  Copy-Item (Join-Path $Origem "musicas\catalogo.json") $musicasDest -Force
+  if (Test-Path (Join-Path $Origem "musicas\LEIA-ME.txt")) { Copy-Item (Join-Path $Origem "musicas\LEIA-ME.txt") $musicasDest -Force }
+  $musicasOk = $false
+  if ($pyOk) {
+    & python (Join-Path $Destino "scripts\musica.py") --baixar *> $null
+    $musicasOk = ($LASTEXITCODE -eq 0)
+  }
+  if ($musicasOk) {
+    Ok "Biblioteca de musicas em $musicasDest (5 musicas CC0)"
+  } else {
+    Write-Host "  [aviso] Nao consegui baixar as musicas da biblioteca agora. Com internet, rode: python $Destino\scripts\musica.py --baixar"
+  }
+}
+
 # 3) Comandos e skill do OpenCode
 New-Item -ItemType Directory -Force -Path (Join-Path $ConfigOpencode "commands"), (Join-Path $ConfigOpencode "skills") | Out-Null
 $skillDest = Join-Path $ConfigOpencode "skills\maquina-de-edicao"
 if (Test-Path $skillDest) { Remove-Item -Recurse -Force $skillDest }
 Copy-Item -Recurse (Join-Path $Origem ".opencode\skills\maquina-de-edicao") $skillDest
 Copy-Item (Join-Path $Origem ".opencode\commands\*.md") (Join-Path $ConfigOpencode "commands") -Force
-Ok "Comandos /legendas, /limpar, /reels, /premiere, /narrar e /documentario instalados para o OpenCode"
+Ok "Comandos /legendas, /limpar, /reels, /premiere, /narrar, /documentario e /musica instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 $claude = Join-Path $HOME ".claude"
@@ -114,4 +132,4 @@ Write-Host ""
 Write-Host "Como usar:"
 Write-Host "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto\"
 Write-Host "  2. Abra o terminal nessa pasta e rode: opencode"
-Write-Host "  3. Digite /reels, /legendas, /limpar, /premiere, /narrar ou /documentario"
+Write-Host "  3. Digite /reels, /legendas, /limpar, /premiere, /narrar, /documentario ou /musica"

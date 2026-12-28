@@ -5,8 +5,8 @@ Guia curto para agentes de IA que forem mexer neste repositório.
 ## O que é
 
 Conjunto de comandos e uma skill para o OpenCode (e Claude Code) que editam
-vídeo com FFmpeg. Seis comandos: `/legendas`, `/limpar`, `/reels`,
-`/premiere`, `/narrar` e `/documentario`.
+vídeo com FFmpeg. Sete comandos: `/legendas`, `/limpar`, `/reels`,
+`/premiere`, `/narrar`, `/documentario` e `/musica`.
 
 ## Regras do projeto
 
@@ -42,7 +42,26 @@ vídeo com FFmpeg. Seis comandos: `/legendas`, `/limpar`, `/reels`,
   subconjunto latino (~67 KB) de `FONTE_URLS` (Fontsource/jsDelivr); copia para
   `edit/_fontes` e usa `fontsdir=_fontes` (relativo à pasta `edit`, que é o cwd
   do FFmpeg). `edit/_colagem` e `edit/_fontes` são apagados no fim. Sem internet
-  e sem a fonte, avisa e usa Arial.
+  e sem a fonte, avisa e usa Arial. `--musica NOME_OU_ARQUIVO`: música de fundo
+  (`musica.py` resolve o nome na biblioteca ou aceita caminho; `--volume-musica`
+  em dB, padrão -18, ou 0 quando o vídeo não tem som; `--musica-fade`, padrão
+  1.5 s). A música entra depois do
+  vídeo pronto, numa passada extra do FFmpeg que copia a imagem (`-c:v copy`).
+- `musica.py`: biblioteca de músicas CC0 na pasta `musicas` ao lado de
+  `scripts/` (no projeto: `musicas/`; instalado: `~/.minha-maquina/musicas`).
+  Catálogo em `musicas/catalogo.json` (`musicas: [{nome, titulo, autor, humor,
+  apelidos, arquivo, duracao, fonte, pagina, licenca}]`). Os áudios não ficam no
+  Git (binários): `baixar()` baixa os que faltam de `fonte` com urllib e grava em
+  `arquivo` (`.parcial` e depois renomeia). `resolver(nome)` aceita nome, apelido
+  (normalizado sem acento, ex.: `documentario` -> `epica`), arquivo da pasta ou
+  caminho; baixa na hora se estiver no catálogo e faltar. `misturar(video,
+  musica, saida, volume_db, fade)` usa `-stream_loop -1` na música,
+  `atrim`/`afade` (entrada até dur/3, saída até dur/2), `amix normalize=0` com
+  `alimiter` quando o vídeo tem som, ou só a música quando não tem. Os dois
+  áudios viram estéreo antes do `amix` (`pan=stereo|c0=c0|c1=c0` para mono;
+  mono->estéreo automático baixaria 3 dB). CLI:
+  `--listar [--humor]`, `--baixar [NOMES...]`, `--video VIDEO --musica NOME
+  [--volume DB] [--fade SEG] [--saida ARQ]` (padrão: `<video>_com_musica.mp4`).
 - `premiere.py` gera: `edit/premiere.xml` (ou `PASTA/edit/premiere.xml` quando a
   entrada é uma pasta). É Final Cut Pro 7 XML (`xmeml` v4), que o Premiere
   importa em Arquivo > Importar. Não é um `.prproj`. Com um vídeo e
@@ -123,6 +142,20 @@ confira a colagem (papéis com sombra, fitas, título), as barras e a legenda
 Inter Bold branca com borda preta. Teste também `--formato vertical`. Sem
 internet e sem `fonts/Inter-Bold.ttf`, deve avisar e usar Arial.
 
+Música de fundo (o `--baixar` precisa de internet; com os arquivos em
+`musicas/`, o resto funciona sem):
+
+```bash
+python3 scripts/musica.py --listar
+python3 scripts/musica.py --baixar
+python3 scripts/exportar.py /tmp/teste.mp4 --musica calma --saida /tmp/out/mus.mp4
+python3 scripts/musica.py --video /tmp/teste.mp4 --musica tensao --saida /tmp/out/com_musica.mp4
+```
+
+Confira com `ffprobe` que o vídeo mantém a duração e tem áudio; com um vídeo
+sem som, a faixa de áudio deve ser só a música (e a música repete se for mais
+curta que o vídeo).
+
 ## Instalação para o usuário
 
 `instalar.sh` (Mac/Linux) e `instalar.ps1` (Windows) copiam:
@@ -131,6 +164,7 @@ internet e sem `fonts/Inter-Bold.ttf`, deve avisar e usar Arial.
 - `.opencode/skills/maquina-de-edicao/` → `~/.config/opencode/skills/` (e `~/.claude/skills/` se existir)
 - `.opencode/commands/*.md` → `~/.config/opencode/commands/` (e `~/.claude/commands/` se existir)
 - fonte Inter Bold → `~/.minha-maquina/fonts/` (copia `fonts/Inter-Bold.ttf` se existir; senão baixa)
+- `musicas/catalogo.json` e `musicas/LEIA-ME.txt` → `~/.minha-maquina/musicas/` e rodam `musica.py --baixar` (músicas CC0, ~17 MB)
 
 Os instaladores copiam todos os `.md` de `commands/` e todos os `.py` de
 `scripts/`; não precisa mudar nada neles ao acrescentar um comando ou script.

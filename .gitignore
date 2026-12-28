@@ -5,6 +5,15 @@ edit/
 # fonte baixada pelo script/instalador (binário)
 fonts/Inter-Bold.ttf
 
+# músicas baixadas da biblioteca (binários)
+musicas/*.mp3
+musicas/*.ogg
+musicas/*.m4a
+musicas/*.wav
+musicas/*.flac
+musicas/*.aac
+musicas/*.parcial
+
 # Python
 __pycache__/
 *.pyc

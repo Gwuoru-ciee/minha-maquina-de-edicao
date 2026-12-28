@@ -81,12 +81,26 @@ PYEOF
   fi
 fi
 
+# 2b) Biblioteca de musicas (CC0)
+mkdir -p "$DESTINO/musicas"
+if [ -f "$ORIGEM/musicas/catalogo.json" ]; then
+  cp "$ORIGEM/musicas/catalogo.json" "$DESTINO/musicas/"
+  if [ -f "$ORIGEM/musicas/LEIA-ME.txt" ]; then
+    cp "$ORIGEM/musicas/LEIA-ME.txt" "$DESTINO/musicas/"
+  fi
+  if [ -n "$PY" ] && "$PY" "$DESTINO/scripts/musica.py" --baixar >/dev/null 2>&1; then
+    ok "Biblioteca de musicas em $DESTINO/musicas (5 musicas CC0)"
+  else
+    echo "  [aviso] Nao consegui baixar as musicas da biblioteca agora. Com internet, rode: $PY $DESTINO/scripts/musica.py --baixar"
+  fi
+fi
+
 # 3) Comandos e skill do OpenCode
 mkdir -p "$CONFIG_OPENCODE/commands" "$CONFIG_OPENCODE/skills"
 rm -rf "$CONFIG_OPENCODE/skills/maquina-de-edicao"
 cp -R "$ORIGEM/.opencode/skills/maquina-de-edicao" "$CONFIG_OPENCODE/skills/"
 cp "$ORIGEM/.opencode/commands/"*.md "$CONFIG_OPENCODE/commands/"
-ok "Comandos /legendas, /limpar, /reels, /premiere, /narrar e /documentario instalados para o OpenCode"
+ok "Comandos /legendas, /limpar, /reels, /premiere, /narrar, /documentario e /musica instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 if [ -d "$HOME/.claude" ]; then
@@ -107,4 +121,4 @@ echo
 echo "Como usar:"
 echo "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto/"
 echo "  2. Abra o terminal nessa pasta e rode: opencode"
-echo "  3. Digite /reels, /legendas, /limpar, /premiere, /narrar ou /documentario"
+echo "  3. Digite /reels, /legendas, /limpar, /premiere, /narrar, /documentario ou /musica"
