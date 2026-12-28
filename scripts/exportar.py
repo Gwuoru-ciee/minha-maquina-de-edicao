@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import colagem
 from comum import fmt_ass, fmt_srt, ler_json
 
 TAMANHOS = {"vertical": (1080, 1920), "quadrado": (1080, 1080)}
@@ -168,10 +169,18 @@ def _texto_evento(ev: dict, estilo: str) -> str:
     return " ".join(partes)
 
 
-def escrever_ass(caminho: Path, eventos: list[dict], largura: int, altura: int, estilo: str) -> None:
-    fonte = max(28, round(min(largura, altura) * 0.075))
-    contorno = 3 if estilo == "padrao" else 5
-    margem_v = round(altura * 0.12)
+def escrever_ass(caminho: Path, eventos: list[dict], largura: int, altura: int, estilo: str,
+                 fonte: str = "Arial") -> None:
+    if estilo == "documentario":
+        # Inter Bold, branca com borda preta, na parte de baixo do vídeo
+        tamanho = max(28, round(min(largura, altura) * 0.068))
+        contorno = max(3, round(min(largura, altura) * 0.0037))
+        margem_v = round(altura * 0.11)
+    else:
+        fonte = "Arial"
+        tamanho = max(28, round(min(largura, altura) * 0.075))
+        contorno = 3 if estilo == "padrao" else 5
+        margem_v = round(altura * 0.12)
     margem_h = round(largura * 0.07)
     cabecalho = (
         "[Script Info]\n"
@@ -185,7 +194,7 @@ def escrever_ass(caminho: Path, eventos: list[dict], largura: int, altura: int, 
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
         "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        f"Style: Capa,Arial,{fonte},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,"
+        f"Style: Capa,{fonte},{tamanho},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,"
         f"1,{contorno},1,2,{margem_h},{margem_h},{margem_v},1\n"
         "\n"
         "[Events]\n"
@@ -246,11 +255,41 @@ def main() -> int:
     p.add_argument("--transcricao", default=None, help="JSON gerado pelo transcrever.py (necessário para legendas).")
     p.add_argument("--formato", choices=["original", "vertical", "quadrado"], default="original")
     p.add_argument("--legendas", action="store_true", help="Gera legendas.srt e queima a legenda no vídeo.")
-    p.add_argument("--estilo", choices=["padrao", "impacto"], default="padrao",
-                   help="padrao: branco com contorno. impacto: MAIÚSCULAS com a palavra mais longa em amarelo.")
+    p.add_argument("--estilo", choices=["padrao", "impacto", "documentario"], default="padrao",
+                   help="padrao: branco com contorno. impacto: MAIÚSCULAS com a palavra mais longa em amarelo. "
+                        "documentario: Inter Bold, branca com borda preta, na parte de baixo.")
+    p.add_argument("--visual", choices=["nenhum", "documentario"], default="nenhum",
+                   help="documentario: visual de filme (cor desbotada, vinheta, grão, barras) e colagem de "
+                        "papel rasgado animada na abertura e nos capítulos.")
+    p.add_argument("--titulo", default="", help="Título da colagem de abertura (com --visual documentario).")
+    p.add_argument("--intro", type=float, default=3.0, metavar="SEG",
+                   help="Duração da abertura com a colagem, em segundos (padrão: 3; 0 desliga a abertura).")
+    p.add_argument("--capitulo", action="append", default=[], metavar="TEXTO@SEG",
+                   help="Capítulo em papel rasgado que entra no segundo SEG, ex.: \"PARTE 1@12.5\". Pode repetir.")
+    p.add_argument("--sem-barras", action="store_true",
+                   help="No visual documentario, não coloca as barras pretas em cima e embaixo.")
     p.add_argument("--so-srt", action="store_true", help="Só gera edit/legendas.srt (não exporta o vídeo).")
     p.add_argument("--saida", default="edit/final.mp4", help="Vídeo final (padrão: edit/final.mp4).")
     args = p.parse_args()
+
+    capitulos: list[tuple[str, float]] = []
+    for item in args.capitulo:
+        if "@" not in item:
+            print(f"ERRO: --capitulo deve ser TEXTO@SEG (ex.: \"PARTE 1@12.5\"): {item}", file=sys.stderr)
+            return 2
+        texto_cap, seg_txt = item.rsplit("@", 1)
+        try:
+            seg_cap = float(seg_txt.replace(",", "."))
+        except ValueError:
+            print(f"ERRO: segundo inválido em --capitulo: {item}", file=sys.stderr)
+            return 2
+        if not texto_cap.strip() or seg_cap < 0:
+            print(f"ERRO: --capitulo inválido: {item}", file=sys.stderr)
+            return 2
+        capitulos.append((texto_cap.strip(), seg_cap))
+    if args.intro < 0:
+        print("ERRO: --intro não pode ser negativo.", file=sys.stderr)
+        return 2
 
     entrada = Path(args.arquivo)
     if not entrada.is_file():
@@ -288,6 +327,7 @@ def main() -> int:
 
     # legendas (srt e ass)
     eventos: list[dict] = []
+    fonte_inter_ok = False
     if args.legendas:
         if not args.transcricao or not Path(args.transcricao).is_file():
             print("ERRO: --legendas precisa de --transcricao (JSON do transcrever.py).", file=sys.stderr)
@@ -299,9 +339,15 @@ def main() -> int:
         pasta = Path(args.saida).parent
         pasta.mkdir(parents=True, exist_ok=True)
         escrever_srt(pasta / "legendas.srt", eventos)
-        escrever_ass(pasta / "legendas.ass", eventos, largura, altura, args.estilo)
+        if args.estilo == "documentario":
+            fonte_inter_ok = colagem.garantir_fontes(pasta)
+        fonte_ass = "Inter" if (args.estilo == "documentario" and fonte_inter_ok) else "Arial"
+        escrever_ass(pasta / "legendas.ass", eventos, largura, altura, args.estilo, fonte=fonte_ass)
         print(f"Legendas: {len(eventos)} trecho(s) -> {pasta / 'legendas.srt'} e {pasta / 'legendas.ass'}")
         if args.so_srt:
+            for extra in (pasta / "_colagem", pasta / "_fontes"):
+                if extra.exists():
+                    shutil.rmtree(extra, ignore_errors=True)
             return 0
 
     pasta = Path(args.saida).parent
@@ -321,22 +367,55 @@ def main() -> int:
             return 1
         base = temporario
 
-    # 2) enquadra e queima legenda
+    # 2) enquadra, aplica o visual e queima a legenda
     filtros = []
     if args.formato != "original":
         filtros.append(
             f"scale={largura}:{altura}:force_original_aspect_ratio=decrease,"
             f"pad={largura}:{altura}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
         )
+    filtro_legenda = None
     if args.legendas and eventos:
-        filtros.append("ass=legendas.ass")
+        if args.estilo == "documentario" and fonte_inter_ok:
+            filtro_legenda = "ass=legendas.ass:fontsdir=_fontes"
+        else:
+            filtro_legenda = "ass=legendas.ass"
+
+    quer_colagem = args.visual == "documentario"
+    usa_inter = quer_colagem or (filtro_legenda is not None and "_fontes" in filtro_legenda)
+    if usa_inter and not fonte_inter_ok:
+        fonte_inter_ok = colagem.garantir_fontes(pasta)
+    if usa_inter and not fonte_inter_ok:
+        filtro_legenda = "ass=legendas.ass" if filtro_legenda else None
+        print("AVISO: fonte Inter não encontrada e não consegui baixar (sem internet?). Legendas e títulos vão usar a fonte padrão (Arial).")
 
     try:
-        if not filtros:
+        cmd = None
+        if quer_colagem:
+            entradas, script = colagem.montar_cadeia(
+                largura=largura, altura=altura, duracao=mapa.total, pasta=pasta,
+                titulo=args.titulo.strip(), capitulos=capitulos, intro=args.intro,
+                barras=not args.sem_barras, filtros_base=filtros,
+                filtro_legenda=filtro_legenda,
+                fonte="Inter" if fonte_inter_ok else "Arial",
+                fontsdir=fonte_inter_ok,
+            )
+            if script:
+                cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                       "-i", str(base.resolve())] + entradas + [
+                       "-filter_complex", script, "-map", "[v]"]
+        if cmd is None:
+            filtros_vis = list(filtros)
+            if quer_colagem:
+                filtros_vis += colagem.filtros_visual(largura, altura, barras=not args.sem_barras)
+            if filtro_legenda:
+                filtros_vis.append(filtro_legenda)
+            if filtros_vis:
+                cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(base.resolve()),
+                       "-vf", ",".join(filtros_vis), "-map", "0:v:0"]
+        if cmd is None:
             shutil.copyfile(base, saida)
         else:
-            cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(base.resolve()),
-                   "-vf", ",".join(filtros), "-map", "0:v:0"]
             if info["tem_audio"]:
                 cmd += ["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k"]
             cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
@@ -348,6 +427,9 @@ def main() -> int:
     finally:
         if temporario.exists():
             temporario.unlink()
+        for extra in (pasta / "_colagem", pasta / "_fontes"):
+            if extra.exists():
+                shutil.rmtree(extra, ignore_errors=True)
 
     print()
     print(f"Vídeo final: {saida}")
@@ -355,6 +437,13 @@ def main() -> int:
     print(f"Duração: {mapa.total:.1f} s")
     if args.legendas and eventos:
         print(f"Legenda queimada: sim (estilo {args.estilo})")
+    if args.visual == "documentario":
+        extra = ""
+        if args.titulo.strip():
+            extra += f", título \"{args.titulo.strip()}\""
+        if capitulos:
+            extra += f", {len(capitulos)} capítulo(s)"
+        print(f"Visual: documentario (colagem de papel rasgado{extra})")
     print(f"Arquivo gerado com sucesso: {saida}")
     return 0
 
