@@ -15,7 +15,7 @@ originais. O projeto não copia arquivos nem instruções de terceiros.
 | `/legendas` | Transcreve a fala e coloca legenda no vídeo. | `edit/final.mp4` e `edit/legendas.srt` |
 | `/limpar` | Corta pausas, erros e trechos ruins. Sem legenda, a não ser que você peça. | `edit/final.mp4` cortado |
 | `/reels` | Corta as pausas e gera um vídeo vertical 1080x1920 com legenda em destaque. | `edit/final.mp4` (9:16) |
-| `/premiere` | Gera um XML para abrir no Adobe Premiere com todos os arquivos de uma pasta (ou um vídeo já cortado). | `edit/premiere.xml` ou `PASTA/edit/premiere.xml` |
+| `/premiere` | Gera um XML para abrir no Adobe Premiere com todos os arquivos de uma pasta (ou um vídeo já cortado). Sincroniza áudios separados pelo som. | `edit/premiere.xml` ou `PASTA/edit/premiere.xml` |
 
 Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 "tira o trecho onde eu erro a palavra X", "corta do minuto 1:10 até 1:25".
@@ -100,6 +100,15 @@ uma sequência editável, com os cortes já feitos.
   ordem de nome. Tudo entra numa sequência só, um arquivo depois do outro. O
   XML fica em `PASTA/edit/premiere.xml`. Fotos ficam 5 s cada (dá para mudar
   com `--duracao-imagem`).
+- **Sincronizar áudio automático**: se a pasta tiver gravações de áudio
+  separadas (microfone lapela, gravador, etc.), o script compara o som de
+  cada uma com o som dos vídeos e coloca cada áudio no ponto certo da linha
+  do tempo, em faixas novas (A3, A4...). O som da câmera fica em A1/A2. No
+  Premiere, deixe ligado só o som que você quer ouvir (ou mute A1/A2). Se
+  não achar o som de algum áudio, ele avisa e põe o arquivo no início das
+  faixas extras para você mover na mão. O alinhamento fica no quadro mais
+  próximo (até 1 quadro de diferença). Para desligar, use
+  `--sem-sincronizar`.
 - **Um vídeo já cortado**: com `--cortes edit/cortes.json`, a sequência sai
   cortada. Com `--transcricao edit/transcricao.json`, cada legenda vira um
   marcador na linha do tempo. O XML fica em `edit/premiere.xml`.
@@ -147,7 +156,7 @@ scripts/
   transcrever.py            <- fala -> texto com tempos de cada palavra
   cortes.py                 <- monta a lista de cortes
   exportar.py               <- FFmpeg: cortar, enquadrar, legendar, exportar
-  premiere.py               <- XML para o Adobe Premiere (vídeo ou pasta inteira)
+  premiere.py               <- XML para o Adobe Premiere (vídeo ou pasta, com sincronia de áudio)
 instalar.sh / instalar.ps1  <- instalação para o seu usuário
 AGENTS.md                   <- guia curto para quem for mexer no código
 ```
@@ -164,9 +173,10 @@ AGENTS.md                   <- guia curto para quem for mexer no código
    `edit/legendas.srt` e queima a legenda no vídeo com o filtro `ass` do
    FFmpeg. O tempo das legendas é ajustado ao vídeo cortado.
 4. `premiere.py` monta o XML do Premiere (Final Cut Pro 7 XML). Com uma pasta,
-   ele lê todos os arquivos de mídia e coloca um depois do outro. Com um vídeo
-   e `--cortes`, ele usa os mesmos trechos que ficam e transforma cada legenda
-   em marcador.
+   ele lê todos os arquivos de mídia e coloca um depois do outro. Áudios sem
+   vídeo são comparados com o som dos vídeos (correlação das ondas) e entram
+   na posição em que o som bate, em faixas extras. Com um vídeo e `--cortes`,
+   ele usa os mesmos trechos que ficam e transforma cada legenda em marcador.
 
 Os scripts também funcionam sozinhos, sem IA. Exemplo:
 
@@ -197,6 +207,12 @@ Use `--help` em cada script para ver todas as opções.
 - **O Premiere não achou a mídia do XML**: os arquivos saíram do lugar ou
   foram renomeados. Deixe-os onde estavam ou aponte para eles quando o
   Premiere pedir.
+- **O áudio separado não sincronizou**: aparece um `AVISO` com o nome do
+  arquivo; o script põe o áudio no início das faixas extras (A3, A4...) para
+  você mover na mão no Premiere. Costuma acontecer quando o som da câmera
+  está muito baixo ou o áudio não corresponde a nenhum vídeo da pasta.
+- **`falta o numpy`**: rode `python -m pip install numpy` (ele já vem com o
+  faster-whisper). Sem ele, os áudios entram em sequência, sem sincronia.
 
 ## Créditos e licença
 

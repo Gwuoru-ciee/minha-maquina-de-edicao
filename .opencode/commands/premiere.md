@@ -1,5 +1,5 @@
 ---
-description: Gera um XML para abrir no Adobe Premiere com todos os vídeos de uma pasta (ou um vídeo já cortado)
+description: Gera um XML para abrir no Adobe Premiere com todos os vídeos de uma pasta (sincronizando áudios separados) ou um vídeo já cortado
 ---
 Use a skill `maquina-de-edicao` (fluxo "Premiere").
 
