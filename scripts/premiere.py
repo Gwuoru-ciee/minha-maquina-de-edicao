@@ -9,7 +9,10 @@ Uso:
 
 Entrada: um vídeo ou uma pasta. Com uma pasta, todos os vídeos, áudios e
 imagens dela (e das subpastas, menos a pasta edit/) entram numa sequência só,
-na ordem do nome. Com um vídeo e --cortes, a sequência já sai cortada, e as
+na ordem do nome. Se houver gravações de áudio separadas (ex.: microfone
+lapela), premiere.py sincroniza cada uma pelo som com os vídeos e coloca nas
+faixas A3, A4... (o som da câmera fica em A1/A2). Use --sem-sincronizar para
+não fazer isso. Com um vídeo e --cortes, a sequência já sai cortada, e as
 legendas (--transcricao) viram marcadores na linha do tempo.
 
 O arquivo gerado é um XML, não um .prproj: no Premiere, use
@@ -36,6 +39,8 @@ EXTS_IMAGEM = {"png", "jpg", "jpeg"}
 EXTS = EXTS_VIDEO | EXTS_AUDIO | EXTS_IMAGEM
 PASTAS_IGNORADAS = {"edit", "node_modules", "__pycache__"}
 TAXA_PADRAO = (30, False, 30.0)
+LIMIAR_SINCRONIA = 0.12   # semelhança mínima (0 a 1) para aceitar a sincronia
+JANELA_SINC = 12.0        # segundos de som usados na comparação
 
 
 # ----------------------------------------------------------------------------
@@ -145,6 +150,206 @@ def pathurl(caminho) -> str:
     return "file://" + quote(s, safe="/")
 
 
+def tem_numpy() -> bool:
+    try:
+        import numpy  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def extrair_audio(caminho, taxa: int):
+    """Áudio em mono, como números (float32), para comparar os sons."""
+    import numpy as np
+
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(caminho),
+           "-vn", "-ac", "1", "-ar", str(taxa), "-f", "f32le", "-"]
+    try:
+        r = subprocess.run(cmd, capture_output=True)
+    except FileNotFoundError:
+        raise RuntimeError("FFmpeg não encontrado. Instale o FFmpeg e tente de novo.")
+    if r.returncode != 0 or not r.stdout:
+        detalhe = r.stderr.decode("utf-8", errors="ignore").strip()[-200:]
+        raise RuntimeError(f"o FFmpeg não conseguiu ler o áudio ({detalhe})")
+    return np.frombuffer(r.stdout, dtype=np.float32).copy()
+
+
+def correlacionar(trecho, ext, fs):
+    """Compara um trecho do vídeo com o áudio externo e acha onde o som bate.
+
+    Devolve (p, semelhanca): o áudio externo começa p amostras depois do início
+    do trecho (p pode ser negativo) e a semelhança vai de 0 a 1. Usa só a parte
+    que se sobrepõe, então funciona mesmo se um arquivo for mais curto. Devolve
+    None se não der para comparar.
+    """
+    import numpy as np
+
+    R = len(trecho)
+    X = len(ext)
+    # sobreposição mínima para comparar: até 2 s (ou o arquivo inteiro, se for curto).
+    # Sobreposições muito curtas dão semelhança falsa.
+    minimo = min(2 * fs, R, X)
+    if minimo < fs:
+        return None
+    r = trecho.astype(np.float64)
+    x = ext.astype(np.float64)
+    if r.std() < 1e-7 or x.std() < 1e-7:
+        return None
+
+    tamanho = 1
+    while tamanho < R + X - 1:
+        tamanho <<= 1
+    conv = np.fft.irfft(np.fft.rfft(r, tamanho) * np.fft.rfft(x[::-1], tamanho), tamanho)
+    conv = conv[:R + X - 1]     # c[p] = conv[p + X - 1], para p = -X+1 .. R-1
+
+    r1 = np.concatenate(([0.0], np.cumsum(r)))
+    r2 = np.concatenate(([0.0], np.cumsum(r * r)))
+    x1 = np.concatenate(([0.0], np.cumsum(x)))
+    x2 = np.concatenate(([0.0], np.cumsum(x * x)))
+
+    p = np.arange(minimo - X, R - minimo + 1, dtype=np.int64)
+    j1 = np.maximum(0, p)
+    j2 = np.minimum(R, X + p)
+    L = (j2 - j1).astype(np.float64)
+    a1 = j1 - p
+    a2 = j2 - p
+    cv = conv[p + X - 1]
+    soma_r = r1[j2] - r1[j1]
+    soma_r2 = r2[j2] - r2[j1]
+    soma_x = x1[a2] - x1[a1]
+    soma_x2 = x2[a2] - x2[a1]
+    cov = cv - soma_r * soma_x / L
+    var_r = np.maximum(soma_r2 - soma_r * soma_r / L, 0.0)
+    var_x = np.maximum(soma_x2 - soma_x * soma_x / L, 0.0)
+    den = np.sqrt(var_r * var_x)
+    ncc = np.zeros(len(p), dtype=np.float64)
+    valido = den > 1e-9
+    ncc[valido] = cov[valido] / den[valido]
+    b = int(np.argmax(ncc))
+    return int(p[b]), float(ncc[b])
+
+
+def trechos_candidatos(fontes, clipes_f, ref, fs, real, maximo: int = 3):
+    """Os trechos com mais som (até JANELA_SINC s cada) de dentro de um mesmo vídeo."""
+    import numpy as np
+
+    alvo = int(JANELA_SINC * fs)
+    passo = max(1, int(0.5 * fs))
+    achados = []
+    for c in clipes_f:
+        info = fontes[c["fonte"]]
+        if not info["tem_video"] or info["imagem"] or info["canais"] <= 0 or c.get("canais_offset"):
+            continue
+        pos = int(round(c["rec_ini_f"] / real * fs))
+        n = min(int(round((c["out_f"] - c["in_f"]) / real * fs)), len(ref) - pos)
+        N = min(alvo, n)
+        if N < fs:
+            continue
+        seg = ref[pos:pos + n].astype(np.float64)
+        cs = np.concatenate(([0.0], np.cumsum(seg * seg)))
+        if n == N:
+            ini = 0
+            energia = float(cs[N])
+        else:
+            inicios = np.arange(0, n - N + 1, passo, dtype=np.int64)
+            energias = cs[inicios + N] - cs[inicios]
+            b = int(np.argmax(energias))
+            ini = int(inicios[b])
+            energia = float(energias[b])
+        if energia > 0:
+            achados.append((energia / N, pos + ini, ref[pos + ini:pos + ini + N].copy()))
+    achados.sort(key=lambda t: -t[0])
+    return [(c0, trecho) for _, c0, trecho in achados[:maximo]]
+
+
+def sincronizar_externos(audio_solto, fontes, clipes_f, taxa):
+    """Sincroniza cada áudio solto com o som dos vídeos e o põe em faixas extras.
+
+    O som da câmera fica em A1/A2. Cada áudio externo sincronizado ganha
+    faixas próprias depois delas (A3, A4...). Se a sincronia não for achada,
+    o áudio vai para o início dessas faixas, com aviso, para ajuste na mão.
+    """
+    import numpy as np
+
+    _, _, real = taxa
+    total_f = max(c["rec_ini_f"] + c["out_f"] - c["in_f"] for c in clipes_f)
+    max_ext = max(info["duracao"] for _, info in audio_solto)
+    if max_ext <= 1200:
+        fs = 8000
+    elif max_ext <= 3600:
+        fs = 4000
+    else:
+        fs = 2000
+
+    # áudio da linha do tempo: só os vídeos com som, já nas posições certas
+    ref = np.zeros(max(1, int(round(total_f / real * fs)) + 1), dtype=np.float32)
+    for c in clipes_f:
+        info = fontes[c["fonte"]]
+        if not info["tem_video"] or info["imagem"] or info["canais"] <= 0:
+            continue
+        try:
+            audio = extrair_audio(info["caminho"], fs)
+        except RuntimeError as erro:
+            print(f"AVISO: não consegui ler o áudio de {info['nome']}: {erro}")
+            continue
+        i0 = max(0, int(round(c["in_f"] / real * fs)))
+        pos = int(round(c["rec_ini_f"] / real * fs))
+        n = min(int(round((c["out_f"] - c["in_f"]) / real * fs)), len(audio) - i0, len(ref) - pos)
+        if n > 0:
+            ref[pos:pos + n] = audio[i0:i0 + n]
+
+    candidatos = trechos_candidatos(fontes, clipes_f, ref, fs, real)
+    canais_cam = max([info["canais"] for info in fontes
+                      if info["tem_video"] and not info["imagem"]] + [0])
+    base = canais_cam
+
+    for m, info in audio_solto:
+        try:
+            ext = extrair_audio(info["caminho"], fs)
+        except RuntimeError as erro:
+            print(f"AVISO: não consegui ler {info['nome']}: {erro}. Arquivo ficou de fora.")
+            continue
+        fontes.append(info)
+        idx = len(fontes) - 1
+        dur_ext_f = max(1, int(round(info["duracao"] * real)))
+
+        melhor = None  # (semelhanca, tempo da linha do tempo em que o audio externo comeca)
+        for c0, trecho in candidatos:
+            res = correlacionar(trecho, ext, fs)
+            if res is None:
+                continue
+            p, ncc = res
+            if melhor is None or ncc > melhor[0]:
+                melhor = (ncc, (c0 + p) / fs)
+
+        colocacao = None
+        if melhor is not None and melhor[0] >= LIMIAR_SINCRONIA:
+            ncc, off = melhor
+            start_f = max(0, int(round(off * real)))
+            in_f = max(0, int(round(start_f - off * real)))
+            if start_f < total_f and in_f < dur_ext_f:
+                out_f = min(dur_ext_f, in_f + (total_f - start_f))
+                if out_f > in_f:
+                    colocacao = (start_f, in_f, out_f)
+
+        faixas = ", ".join(f"A{base + ch}" for ch in range(1, info["canais"] + 1))
+        if colocacao is None:
+            if not candidatos:
+                motivo = "não há som nos vídeos para comparar"
+            elif melhor is None or melhor[0] < LIMIAR_SINCRONIA:
+                motivo = "não achei esse som no vídeo"
+            else:
+                motivo = "ele começa depois do fim do vídeo"
+            print(f"AVISO: {info['nome']}: {motivo}. Coloquei no início das faixas extras ({faixas}) para você ajustar na mão.")
+            start_f, in_f, out_f = 0, 0, min(dur_ext_f, total_f)
+        else:
+            start_f, in_f, out_f = colocacao
+            print(f"Sincronizado: {info['nome']} -> faixa {faixas}, entra em {fmt_tempo(start_f / real)} (semelhança {melhor[0]:.2f})")
+        clipes_f.append({"fonte": idx, "in_f": in_f, "out_f": out_f, "dur_f": dur_ext_f,
+                         "rec_ini_f": start_f, "canais_offset": base})
+        base += info["canais"]
+
+
 # ----------------------------------------------------------------------------
 # Linha do tempo em quadros (frames)
 # ----------------------------------------------------------------------------
@@ -189,7 +394,34 @@ def montar_xml(nome_seq, fontes, clipes_f, largura, altura, taxa, marcadores):
     xmeml = ET.Element("xmeml", version="4")
     seq = ET.SubElement(xmeml, "sequence", id="sequence-1")
     ET.SubElement(seq, "name").text = nome_seq
-    total = sum(c["out_f"] - c["in_f"] for c in clipes_f)
+
+    # grupos: cada trecho vira um item de vídeo e itens de áudio (um por canal).
+    # rec_ini_f é a posição na linha do tempo (em quadros); canais_offset joga o
+    # áudio para faixas extras (ex.: A3/A4 para o som sincronizado).
+    grupos = []
+    conta_video = 0
+    conta_audio: dict[int, int] = {}
+    total = 0
+    for i, c in enumerate(clipes_f):
+        info = fontes[c["fonte"]]
+        dur = c["out_f"] - c["in_f"]
+        ini = int(c["rec_ini_f"])
+        fim = ini + dur
+        total = max(total, fim)
+        membros = []
+        if info["tem_video"]:
+            conta_video += 1
+            membros.append({"id": f"clipitem-v{i}", "mediatype": "video",
+                            "trackindex": 1, "clipindex": conta_video, "canal": 0})
+        base = int(c.get("canais_offset") or 0)
+        for ch in range(1, info["canais"] + 1):
+            trilha = base + ch
+            conta_audio[trilha] = conta_audio.get(trilha, 0) + 1
+            membros.append({"id": f"clipitem-a{i}-{ch}", "mediatype": "audio",
+                            "trackindex": trilha, "clipindex": conta_audio[trilha], "canal": ch})
+        grupos.append({"clip": c, "info": info, "rec_ini": ini, "rec_fim": fim,
+                       "video": info["tem_video"], "membros": membros})
+
     ET.SubElement(seq, "duration").text = str(total)
     add_rate(seq)
     tc = ET.SubElement(seq, "timecode")
@@ -198,26 +430,7 @@ def montar_xml(nome_seq, fontes, clipes_f, largura, altura, taxa, marcadores):
     ET.SubElement(tc, "frame").text = "0"
     ET.SubElement(tc, "displayformat").text = "NDF"
 
-    # grupos: cada trecho vira um item de vídeo e itens de áudio (um por canal)
-    grupos = []
-    rec = 0
-    for i, c in enumerate(clipes_f):
-        info = fontes[c["fonte"]]
-        dur = c["out_f"] - c["in_f"]
-        membros = []
-        if info["tem_video"]:
-            pos = sum(1 for g in grupos if g["video"]) + 1
-            membros.append({"id": f"clipitem-v{i}", "mediatype": "video",
-                            "trackindex": 1, "clipindex": pos, "canais": 0})
-        for ch in range(1, info["canais"] + 1):
-            pos = sum(1 for g in grupos if g["canais"] >= ch) + 1
-            membros.append({"id": f"clipitem-a{i}-{ch}", "mediatype": "audio",
-                            "trackindex": ch, "clipindex": pos, "canais": ch})
-        grupos.append({"clip": c, "info": info, "rec_ini": rec, "rec_fim": rec + dur,
-                       "video": info["tem_video"], "canais": info["canais"], "membros": membros})
-        rec += dur
-
-    canais_seq = max([g["canais"] for g in grupos] + [0])
+    canais_seq = max(conta_audio.keys(), default=0)
     tem_video = any(g["video"] for g in grupos)
     media = ET.SubElement(seq, "media")
 
@@ -241,6 +454,7 @@ def montar_xml(nome_seq, fontes, clipes_f, largura, altura, taxa, marcadores):
     usados: set[int] = set()
 
     def add_clipitem(track, g, tipo, ch, cid):
+        """ch = canal do arquivo original (1 ou 2), usado no sourcetrack do áudio."""
         c = g["clip"]
         info = g["info"]
         ci = ET.SubElement(track, "clipitem", id=cid)
@@ -298,7 +512,7 @@ def montar_xml(nome_seq, fontes, clipes_f, largura, altura, taxa, marcadores):
             add_clipitem(trilha_video, g, "video", 1, g["membros"][0]["id"])
         for m in g["membros"]:
             if m["mediatype"] == "audio":
-                add_clipitem(trilhas_audio[m["canais"] - 1], g, "audio", m["canais"], m["id"])
+                add_clipitem(trilhas_audio[m["trackindex"] - 1], g, "audio", m["canal"], m["id"])
 
     for m in marcadores:
         me = ET.SubElement(seq, "marker")
@@ -324,6 +538,8 @@ def main() -> int:
     p.add_argument("--saida", default=None, help="XML de saída (padrão: edit/premiere.xml; com pasta: PASTA/edit/premiere.xml).")
     p.add_argument("--nome", default=None, help="Nome da sequência (padrão: nome da pasta ou do vídeo).")
     p.add_argument("--duracao-imagem", type=float, default=5.0, help="Segundos que cada foto fica na sequência (padrão: 5).")
+    p.add_argument("--sem-sincronizar", action="store_true",
+                   help="Não sincroniza áudios soltos da pasta; todos os arquivos entram um depois do outro.")
     args = p.parse_args()
 
     entrada = Path(args.entrada).expanduser()
@@ -344,6 +560,8 @@ def main() -> int:
 
     fontes: list[dict] = []
     clipes: list[dict] = []
+    audio_solto: list[tuple[Path, dict]] = []
+    fazer_sync = False
 
     if e_pasta:
         midia = listar_midia(entrada)
@@ -361,25 +579,39 @@ def main() -> int:
         if cortes is not None and len(midia) > 1:
             print("ERRO: --cortes só funciona com um vídeo. Sem ele, a pasta inteira entra na sequência.", file=sys.stderr)
             return 2
+        lidos: list[tuple[Path, dict]] = []
         for m in midia:
             try:
-                info = sondar(m)
+                lidos.append((m, sondar(m)))
             except RuntimeError as erro:
                 print(f"AVISO: {erro}. Arquivo ignorado.")
-                continue
-            fontes.append(info)
-            dur = args.duracao_imagem if info["imagem"] else info["duracao"]
-            clipes.append({"fonte": len(fontes) - 1, "inicio": 0.0, "fim": dur})
-        if not fontes:
+        if not lidos:
             print("ERRO: nenhum arquivo da pasta pôde ser lido.", file=sys.stderr)
             return 1
         if cortes is not None:
-            info = fontes[0]
-            if not info["tem_video"] or info["imagem"]:
-                print("ERRO: --cortes precisa de um vídeo.", file=sys.stderr)
+            info = lidos[0][1]
+            if len(lidos) > 1 or not info["tem_video"] or info["imagem"]:
+                print("ERRO: --cortes precisa de um vídeo só.", file=sys.stderr)
                 return 2
+            fontes.append(info)
             clipes = [{"fonte": 0, "inicio": float(k["inicio"]), "fim": min(float(k["fim"]), info["duracao"])}
                       for k in cortes["manter"]]
+        else:
+            # áudio solto (sem imagem): candidato a sincronizar com o som dos vídeos
+            tem_video_com_som = any(i["tem_video"] and not i["imagem"] and i["canais"] > 0
+                                    for _, i in lidos)
+            audio_solto = [(m, i) for m, i in lidos if not i["tem_video"] and i["canais"] > 0]
+            fazer_sync = bool(audio_solto) and tem_video_com_som and not args.sem_sincronizar
+            if fazer_sync and not tem_numpy():
+                print("AVISO: falta o numpy, então os áudios não serão sincronizados.")
+                print("Para sincronizar, rode: python -m pip install numpy")
+                fazer_sync = False
+            for m, info in lidos:
+                if fazer_sync and not info["tem_video"] and info["canais"] > 0:
+                    continue
+                fontes.append(info)
+                dur = args.duracao_imagem if info["imagem"] else info["duracao"]
+                clipes.append({"fonte": len(fontes) - 1, "inicio": 0.0, "fim": dur})
     else:
         try:
             info = sondar(entrada)
@@ -413,6 +645,19 @@ def main() -> int:
     if not clipes_f:
         print("ERRO: os cortes não deixaram nenhum trecho.", file=sys.stderr)
         return 2
+
+    # posição de cada trecho na linha do tempo (em quadros); trechos com
+    # rec_ini_f já definido (áudio sincronizado) ficam onde estão
+    rec = 0
+    for c in clipes_f:
+        if c.get("rec_ini_f") is None:
+            c["rec_ini_f"] = rec
+        rec = c["rec_ini_f"] + (c["out_f"] - c["in_f"])
+
+    # sincroniza os áudios soltos da pasta com o som dos vídeos
+    if fazer_sync:
+        sincronizar_externos(audio_solto, fontes, clipes_f, taxa)
+        print()
 
     # marcadores: cada legenda vira um marcador com o texto
     marcadores = []
@@ -457,6 +702,8 @@ def main() -> int:
     tb, ntsc, real = taxa
     print(f"Sequência: {nome_seq} ({largura}x{altura}, {tb} fps{', NTSC' if ntsc else ''})")
     print(f"Trechos na linha do tempo: {len(clipes_f)}")
+    if fazer_sync:
+        print(f"Áudios sincronizados: {sum(1 for c in clipes_f if c.get('canais_offset'))}")
     if marcadores:
         print(f"Marcadores de legenda: {len(marcadores)}")
     print(f"Duração da sequência: {fmt_tempo(total / real)}")
