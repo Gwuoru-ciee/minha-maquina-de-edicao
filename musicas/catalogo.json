@@ -1,0 +1,66 @@
+{
+ "descricao": "Biblioteca de músicas de fundo da Minha Máquina de Edição. Os arquivos de áudio são CC0 e são baixados pelo instalador ou por: python scripts/musica.py --baixar",
+ "licenca": "CC0 1.0 (domínio público). Pode usar em qualquer vídeo, inclusive comercial, sem dar crédito.",
+ "musicas": [
+  {
+   "nome": "alegre",
+   "titulo": "Bedazzled",
+   "autor": "Kistol",
+   "humor": "alegre, animada, tutorial, dia a dia",
+   "apelidos": ["animada", "upbeat", "tutorial", "reels"],
+   "arquivo": "alegre.ogg",
+   "duracao": 85,
+   "fonte": "https://opengameart.org/sites/default/files/bedazzled_3.ogg",
+   "pagina": "https://opengameart.org/content/bedazzled",
+   "licenca": "CC0 1.0"
+  },
+  {
+   "nome": "calma",
+   "titulo": "Calm Track",
+   "autor": "pmiller",
+   "humor": "calma, fundo, conversa, narração",
+   "apelidos": ["chill", "fundo", "conversa", "lofi", "suave"],
+   "arquivo": "calma.ogg",
+   "duracao": 249,
+   "fonte": "https://opengameart.org/sites/default/files/calm_track-loop.ogg",
+   "pagina": "https://opengameart.org/content/calm-track",
+   "licenca": "CC0 1.0"
+  },
+  {
+   "nome": "epica",
+   "titulo": "Eternal Light",
+   "autor": "vitalezzz",
+   "humor": "documentário, cinema, épica, história",
+   "apelidos": ["documentario", "cinema", "filmica", "orquestra", "historia"],
+   "arquivo": "epica.mp3",
+   "duracao": 192,
+   "fonte": "https://opengameart.org/sites/default/files/eternal_light_2.mp3",
+   "pagina": "https://opengameart.org/content/eternal-light",
+   "licenca": "CC0 1.0"
+  },
+  {
+   "nome": "emocional",
+   "titulo": "Emotional Piano",
+   "autor": "Centurion_of_war",
+   "humor": "emocional, piano, momento triste",
+   "apelidos": ["piano", "triste", "sentimental", "lembranca"],
+   "arquivo": "emocional.ogg",
+   "duracao": 77,
+   "fonte": "https://opengameart.org/sites/default/files/emotional_piano_solo_0.ogg",
+   "pagina": "https://opengameart.org/content/emotional-piano-0",
+   "licenca": "CC0 1.0"
+  },
+  {
+   "nome": "tensao",
+   "titulo": "Suspense",
+   "autor": "wipics",
+   "humor": "tensão, suspense, mistério",
+   "apelidos": ["suspense", "misterio", "medo", "curiosidade"],
+   "arquivo": "tensao.ogg",
+   "duracao": 27,
+   "fonte": "https://opengameart.org/sites/default/files/suspense_0.ogg",
+   "pagina": "https://opengameart.org/content/suspense-0",
+   "licenca": "CC0 1.0"
+  }
+ ]
+}

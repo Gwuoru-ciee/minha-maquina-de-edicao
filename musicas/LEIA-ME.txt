@@ -1,0 +1,50 @@
+Biblioteca de músicas da Minha Máquina de Edição
+=================================================
+
+Esta pasta guarda as músicas de fundo dos vídeos. Os arquivos de áudio não
+ficam no GitHub (são binários grandes). Quem baixa é o instalador
+(instalar.sh / instalar.ps1) ou o próprio script:
+
+    python scripts/musica.py --baixar
+
+No projeto instalado, a pasta fica em ~/.minha-maquina/musicas
+(Windows: %USERPROFILE%\.minha-maquina\musicas).
+
+Músicas da biblioteca (todas CC0, domínio público)
+--------------------------------------------------
+
+  nome        duração  título            autor             humor
+  alegre      1:25     Bedazzled         Kistol            alegre, animada, tutorial
+  calma       4:09     Calm Track        pmiller           calma, fundo, conversa
+  epica       3:12     Eternal Light     vitalezzz         documentário, cinema, história
+  emocional   1:17     Emotional Piano   Centurion_of_war  emocional, piano
+  tensao      0:27     Suspense          wipics            tensão, suspense, mistério
+
+Licença: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Pode usar em qualquer vídeo, inclusive comercial, e não precisa dar crédito.
+As páginas de origem (OpenGameArt.org) estão em catalogo.json, em "pagina".
+
+Como usar
+---------
+
+    python scripts/musica.py --listar
+    python scripts/musica.py --listar --humor documentario
+    python scripts/exportar.py bruto/gravacao.mp4 --musica calma --saida edit/final.mp4
+    python scripts/musica.py --video edit/final.mp4 --musica epica
+
+No OpenCode, peça: "coloca uma música calma no vídeo" ou use /musica.
+
+Colocar suas próprias músicas
+-----------------------------
+
+Copie o arquivo (mp3, ogg, m4a, wav ou flac) para esta pasta e use o nome
+dele: --musica "minha-musica.mp3". Use apenas músicas que você tem direito
+de usar (suas, compradas com licença ou livres). O projeto não baixa música
+com direitos autorais.
+
+Se você apagar um arquivo, rode --baixar para pegar de novo.
+Se o catálogo (catalogo.json) não existir, só valem os arquivos da pasta.
+
+Para acrescentar uma música nova ao catálogo, copie um bloco de "musicas"
+em catalogo.json e troque nome, titulo, autor, humor, arquivo, duracao,
+fonte (link direto do arquivo), pagina e licenca.
