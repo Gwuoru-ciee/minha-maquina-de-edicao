@@ -1,6 +1,6 @@
 ---
 name: maquina-de-edicao
-description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original, gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira, sincronizando áudios separados pelo som) e cria narração com voz artificial (edge-tts) para colocar no vídeo. Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere, /narrar ou "editar este vídeo".
+description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original, gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira, sincronizando áudios separados pelo som), cria narração com voz artificial (edge-tts) para colocar no vídeo e monta o estilo documentário com colagem de papel rasgado animada e legenda Inter Bold branca com borda preta. Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere, /narrar, /documentario ou "editar este vídeo".
 ---
 
 # Minha Máquina de Edição
@@ -13,6 +13,7 @@ Use os scripts instalados em `~/.minha-maquina/scripts/`:
 - `exportar.py` — corta, enquadra e coloca legendas com o FFmpeg.
 - `premiere.py` — gera `premiere.xml` para abrir no Adobe Premiere (um vídeo cortado ou todos os arquivos de uma pasta; sincroniza áudios separados pelo som).
 - `narrar.py` — narração com voz artificial (edge-tts): gera `edit/narracao.mp3` e, com `--video`, o vídeo com a narração.
+- `colagem.py` — usado pelo `exportar.py` no visual documentário: papéis rasgados, título e capítulos (você não chama direto).
 
 No Windows os scripts ficam em `%USERPROFILE%\.minha-maquina\scripts\`.
 Use `python` (Windows) ou `python3` (Mac/Linux) para rodar. Se o caminho
@@ -121,7 +122,9 @@ cortes e a legenda animada em destaque.
 6. Diga que as animações (títulos, cartões, palavras-chave animadas) ficam
    para a próxima fase, ainda não instalada nesta versão. Se o usuário quiser
    mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4). Se quiser uma
-   narração com voz artificial, ofereça o Fluxo 5 (Narração).
+   narração com voz artificial, ofereça o Fluxo 5 (Narração). Se quiser o
+   clima de documentário (visual de filme, colagem de papel animada e legenda
+   Inter Bold), ofereça o Fluxo 6 (Documentário).
 
 ## Fluxo 4 — Premiere (`/premiere`)
 
@@ -194,6 +197,31 @@ Avise isso se o texto for confidencial.
    `AVISO` de narração maior que o vídeo, avise que o fim foi cortado.
 6. Se der erro do edge-tts, confira a internet e o nome da voz; tente de novo
    ou escolha outra voz.
+
+## Fluxo 6 — Documentário com colagem (`/documentario`)
+
+Quando o usuário quer o vídeo com cara de documentário: visual de filme (cor
+desbotada, vinheta, grão, barras) e colagem de papel rasgado animada, com
+legenda em Inter Bold, branca com borda preta.
+
+1. Faça a Preparação (transcrição).
+2. Corte as pausas por padrão (`--audio VIDEO --silencios 0.6`), some os
+   pedidos extras do usuário (`--remover`, `--remover-fala`) e mostre o resumo.
+   Espere a confirmação ("pode exportar") antes de exportar.
+3. Escolha o título da abertura: use o que o usuário deu; se não deu, pergunte
+   ou use um título curto do tema do vídeo. Se o usuário citou capítulos
+   (ex.: "PARTE 1 aos 45 s"), vire `--capitulo "PARTE 1@45"`.
+4. Exporte:
+   `python exportar.py VIDEO --cortes edit/cortes.json --formato original --legendas --transcricao edit/transcricao.json --estilo documentario --visual documentario --titulo "TITULO" --intro 3 --saida edit/final.mp4`
+   - Para vertical (Reels/TikTok), troque `--formato original` por
+     `--formato vertical` (as barras não aparecem no vertical).
+   - Capítulos: acrescente `--capitulo "TEXTO@SEG"` (pode repetir).
+   - Sem abertura: `--intro 0`. Sem barras: `--sem-barras`.
+   - Se o usuário só quer a legenda branca com borda preta em Inter Bold, sem
+     o visual de filme, use só `--estilo documentario` (sem `--visual`).
+5. Informe: `edit/final.mp4`, a duração, o título e os capítulos usados.
+6. Se aparecer `AVISO: fonte Inter não encontrada`, a legenda saiu em Arial:
+   rode o instalador de novo para copiar `fonts/Inter-Bold.ttf`.
 
 ## Coisas que o `exportar.py` já faz sozinho
 
