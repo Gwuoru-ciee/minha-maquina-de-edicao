@@ -18,6 +18,7 @@ originais. O projeto não copia arquivos nem instruções de terceiros.
 | `/premiere` | Gera um XML para abrir no Adobe Premiere com todos os arquivos de uma pasta (ou um vídeo já cortado). Sincroniza áudios separados pelo som. | `edit/premiere.xml` ou `PASTA/edit/premiere.xml` |
 | `/narrar` | Cria uma narração com voz artificial (edge-tts) e, se quiser, coloca no vídeo. | `edit/narracao.mp3` e `edit/final_narrado.mp4` |
 | `/documentario` | Corta as pausas e deixa o vídeo com cara de documentário: visual de filme, colagem de papel rasgado animada na abertura e nos capítulos, legenda Inter Bold branca com borda preta. | `edit/final.mp4` |
+| `/musica` | Coloca uma música de fundo no vídeo, escolhida da biblioteca de músicas livres (CC0). | `edit/final_com_musica.mp4` ou o vídeo exportado com música |
 
 Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 "tira o trecho onde eu erro a palavra X", "corta do minuto 1:10 até 1:25".
@@ -25,7 +26,7 @@ Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 ## O que ainda não faz
 
 - Animações, títulos e cartões sobre o vídeo (próxima fase, com HyperFrames).
-- Efeitos sonoros e música.
+- Efeitos sonoros.
 - Tela dividida, imagens na frente, palavras atrás da cabeça.
 - Projeto `.prproj` do Premiere (a máquina gera um XML que o Premiere importa; veja abaixo).
 
@@ -67,9 +68,9 @@ bash instalar.sh
 O instalador:
 
 1. Confere o FFmpeg, o Python, o faster-whisper e o edge-tts (e tenta instalar o que falta).
-2. Copia os scripts para `~/.minha-maquina/scripts` (Windows: `%USERPROFILE%\.minha-maquina\scripts`) e baixa a fonte Inter Bold (67 KB) para `~/.minha-maquina/fonts`.
-3. Copia os comandos `/legendas`, `/limpar`, `/reels`, `/premiere`, `/narrar` e
-   `/documentario` e a skill `maquina-de-edicao` para `~/.config/opencode/` (o
+2. Copia os scripts para `~/.minha-maquina/scripts` (Windows: `%USERPROFILE%\.minha-maquina\scripts`), baixa a fonte Inter Bold (67 KB) para `~/.minha-maquina/fonts` e a biblioteca de músicas CC0 (~17 MB, 5 músicas) para `~/.minha-maquina/musicas`.
+3. Copia os comandos `/legendas`, `/limpar`, `/reels`, `/premiere`, `/narrar`,
+   `/documentario` e `/musica` e a skill `maquina-de-edicao` para `~/.config/opencode/` (o
    assistente acha essa pasta sozinho em qualquer pasta de vídeo).
 4. Se existir a pasta `~/.claude`, instala lá também, para o Claude Code.
 
@@ -80,13 +81,14 @@ Para atualizar, rode `git pull` e o instalador de novo.
 1. Crie uma pasta para cada vídeo, por exemplo `Videos/MeuReels`, e coloque a
    gravação dentro dela na pasta `bruto/`.
 2. Abra o terminal nessa pasta e rode `opencode`.
-3. Digite `/reels`, `/legendas`, `/limpar`, `/premiere`, `/narrar` ou `/documentario`. Exemplos:
+3. Digite `/reels`, `/legendas`, `/limpar`, `/premiere`, `/narrar`, `/documentario` ou `/musica`. Exemplos:
    - `/reels`
    - `/legendas bruto/gravacao.mp4`
    - `/limpar corta as pausas e tira o trecho que eu falo "então né"`
    - `/premiere C:\Videos\MeusClipes`
    - `/narrar leia este texto por cima do vídeo: "Hoje eu vou mostrar três dicas..."`
    - `/documentario o título é "A história do café" e o capítulo "PARTE 1" entra em 0:45`
+   - `/musica coloca uma música calma no vídeo`
 4. O assistente transcreve, mostra os cortes e espera a sua confirmação.
    Depois de dizer "pode exportar", ele gera `edit/final.mp4`.
 
@@ -195,6 +197,48 @@ python scripts/exportar.py bruto/gravacao.mp4 --legendas --transcricao edit/tran
   --capitulo "PARTE 1@12.5" --capitulo "PARTE 2@40" --saida edit/final.mp4
 ```
 
+## Música de fundo (biblioteca)
+
+O projeto traz uma biblioteca de músicas de fundo livres, com licença CC0
+(domínio público: pode usar em qualquer vídeo, inclusive comercial, sem dar
+crédito). Os arquivos de áudio não ficam no GitHub; o instalador baixa
+(~17 MB) para `~/.minha-maquina/musicas`. O catálogo fica em
+`musicas/catalogo.json`.
+
+| Nome | Música | Autor | Duração | Bom para |
+| --- | --- | --- | --- | --- |
+| `alegre` | Bedazzled | Kistol | 1:25 | vídeos animados, tutoriais |
+| `calma` | Calm Track | pmiller | 4:09 | conversa, narração, fundo |
+| `epica` | Eternal Light | vitalezzz | 3:12 | documentário, cinema, história |
+| `emocional` | Emotional Piano | Centurion_of_war | 1:17 | momentos tristes, lembranças |
+| `tensao` | Suspense | wipics | 0:27 | suspense, mistério |
+
+- **Na exportação**: acrescente `--musica NOME` ao `exportar.py` (funciona
+  junto com cortes, formatos, legendas e o visual documentário). A música
+  entra por baixo do som original, repete se for mais curta que o vídeo, tem
+  entrada e saída suaves e para no fim do vídeo. `--volume-musica -18` muda o
+  volume em dB (padrão -18; -12 mais alta, -24 mais baixa). `--musica-fade 1.5`
+  muda o tempo da entrada e da saída. Se o vídeo não tem som, fica só a música,
+  no volume cheio (0 dB).
+- **Num vídeo já pronto**: `python scripts/musica.py --video edit/final.mp4 --musica calma`
+  gera `edit/final_com_musica.mp4` sem recodificar a imagem.
+- **Ver a biblioteca**: `python scripts/musica.py --listar` (ou
+  `--listar --humor documentario`). **Baixar as que faltam**:
+  `python scripts/musica.py --baixar`.
+- **Suas músicas**: copie o arquivo (mp3, ogg, m4a, wav ou flac) para
+  `~/.minha-maquina/musicas` (ou `musicas/` no projeto) e use
+  `--musica "nome-do-arquivo.mp3"`.
+- As músicas são do OpenGameArt.org; o endereço da página de cada uma está em
+  `musicas/catalogo.json`.
+
+No terminal, sem o assistente:
+
+```bash
+python scripts/exportar.py bruto/gravacao.mp4 --cortes edit/cortes.json \
+  --formato vertical --musica calma --saida edit/final.mp4
+python scripts/musica.py --video edit/final.mp4 --musica epica --saida edit/final_com_musica.mp4
+```
+
 ## Estrutura de pastas
 
 Cada vídeo:
@@ -212,6 +256,7 @@ MeuReels/
     roteiro.txt             <- texto da narração (opcional)
     narracao.mp3            <- voz artificial gerada pelo edge-tts
     final_narrado.mp4       <- vídeo com a narração
+    final_com_musica.mp4    <- vídeo com a música de fundo
 ```
 
 Este repositório:
@@ -224,6 +269,7 @@ Este repositório:
   commands/premiere.md      <- /premiere
   commands/narrar.md        <- /narrar
   commands/documentario.md  <- /documentario
+  commands/musica.md        <- /musica
   skills/maquina-de-edicao/SKILL.md   <- regras e passo a passo do assistente
 scripts/
   comum.py                  <- funções de tempo e JSON
@@ -233,7 +279,10 @@ scripts/
   premiere.py               <- XML para o Adobe Premiere (vídeo ou pasta, com sincronia de áudio)
   narrar.py                 <- narração com voz artificial (edge-tts) e vídeo com narração
   colagem.py                <- papéis rasgados e título/capítulos do visual documentário
+  musica.py                 <- biblioteca de músicas CC0 e mistura da música no vídeo
 fonts/LEIA-ME.txt           <- explica a fonte Inter (baixada pelo instalador/script)
+musicas/catalogo.json       <- lista das músicas da biblioteca (nome, autor, link, licença)
+musicas/LEIA-ME.txt         <- explica a biblioteca de músicas e como usar as suas
 instalar.sh / instalar.ps1  <- instalação para o seu usuário
 AGENTS.md                   <- guia curto para quem for mexer no código
 ```
@@ -260,6 +309,10 @@ AGENTS.md                   <- guia curto para quem for mexer no código
 6. `colagem.py` (usado pelo `exportar.py` com `--visual documentario`) desenha
    os papéis rasgados em PNG e o título/capítulos em ASS; o FFmpeg aplica o
    visual de filme e anima os papéis por cima do vídeo.
+7. `musica.py` guarda a biblioteca de músicas CC0 e mistura a música escolhida
+   no vídeo com o FFmpeg (volume em dB, `afade`, `amix`, repetindo a música se
+   ela for mais curta que o vídeo). O `exportar.py` chama esse módulo quando
+   você usa `--musica`.
 
 Os scripts também funcionam sozinhos, sem IA. Exemplo:
 
@@ -311,6 +364,12 @@ Use `--help` em cada script para ver todas as opções.
   novo, ou rode o instalador de novo. Sem a fonte, o script usa Arial.
 - **`--capitulo` deu erro**: use o formato `TEXTO@SEG`, por exemplo
   `"PARTE 1@12.5"`.
+- **`ERRO: música não encontrada`**: veja os nomes com
+  `python scripts/musica.py --listar` ou passe o caminho de um arquivo de áudio.
+- **As músicas da biblioteca não foram baixadas**: com internet, rode
+  `python scripts/musica.py --baixar` (ou rode o instalador de novo).
+- **A música ficou alta ou baixa demais**: use `--volume-musica -12` (mais
+  alta) ou `--volume-musica -24` (mais baixa).
 
 ## Créditos e licença
 
@@ -318,6 +377,8 @@ Feito para uso pessoal. Licença MIT (veja `LICENSE`).
 
 Usa por baixo: [FFmpeg](https://ffmpeg.org/), [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
 [edge-tts](https://github.com/rany2/edge-tts), [OpenCode](https://opencode.ai), a fonte
-[Inter](https://rsms.me/inter/) (fonte livre, licença SIL Open Font License) e o modelo
+[Inter](https://rsms.me/inter/) (fonte livre, licença SIL Open Font License),
+as músicas da biblioteca (OpenGameArt.org: Kistol, pmiller, vitalezzz,
+Centurion_of_war e wipics; licença CC0) e o modelo
 DeepSeek V4.1 Flash 1214 da DeepSeek.
 Esses projetos e o modelo têm suas próprias licenças e termos.
