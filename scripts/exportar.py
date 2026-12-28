@@ -5,6 +5,7 @@ Uso:
     python exportar.py bruto/gravacao.mp4 --cortes edit/cortes.json --saida edit/final.mp4
     python exportar.py bruto/gravacao.mp4 --cortes edit/cortes.json \
         --formato vertical --legendas --transcricao edit/transcricao.json --saida edit/final.mp4
+    python exportar.py bruto/gravacao.mp4 --musica calma --saida edit/final.mp4
 
 Formatos: original (mantém), vertical (1080x1920) ou quadrado (1080x1080).
 Gera: edit/final.mp4, edit/legendas.srt e edit/legendas.ass (quando há legenda).
@@ -19,6 +20,7 @@ import sys
 from pathlib import Path
 
 import colagem
+import musica
 from comum import fmt_ass, fmt_srt, ler_json
 
 TAMANHOS = {"vertical": (1080, 1920), "quadrado": (1080, 1080)}
@@ -268,6 +270,14 @@ def main() -> int:
                    help="Capítulo em papel rasgado que entra no segundo SEG, ex.: \"PARTE 1@12.5\". Pode repetir.")
     p.add_argument("--sem-barras", action="store_true",
                    help="No visual documentario, não coloca as barras pretas em cima e embaixo.")
+    p.add_argument("--musica", default=None, metavar="NOME_OU_ARQUIVO",
+                   help="Música de fundo: nome da biblioteca (ex.: calma, epica, alegre, emocional, tensao; "
+                        "veja com: python scripts/musica.py --listar) ou caminho de um arquivo de áudio.")
+    p.add_argument("--volume-musica", type=float, default=None, metavar="DB",
+                   help=f"Volume da música em dB (padrão: {musica.VOLUME_PADRAO:g}; ex.: -12 mais alta, -24 mais baixa). "
+                        "Se o vídeo não tem som, a música fica no volume cheio (0 dB).")
+    p.add_argument("--musica-fade", type=float, default=musica.FADE_PADRAO, metavar="SEG",
+                   help=f"Entrada e saída suaves da música, em segundos (padrão: {musica.FADE_PADRAO:g}).")
     p.add_argument("--so-srt", action="store_true", help="Só gera edit/legendas.srt (não exporta o vídeo).")
     p.add_argument("--saida", default="edit/final.mp4", help="Vídeo final (padrão: edit/final.mp4).")
     args = p.parse_args()
@@ -300,6 +310,18 @@ def main() -> int:
     except RuntimeError as erro:
         print(f"ERRO: {erro}", file=sys.stderr)
         return 1
+
+    # música de fundo (confere antes de renderizar)
+    musica_path = None
+    if args.musica is not None:
+        if args.musica_fade < 0:
+            print("ERRO: --musica-fade não pode ser negativo.", file=sys.stderr)
+            return 2
+        try:
+            musica_path = musica.resolver(args.musica)
+        except (ValueError, RuntimeError) as erro:
+            print(f"ERRO: {erro}", file=sys.stderr)
+            return 2
 
     # cortes
     duracao = info["duracao"]
@@ -431,6 +453,20 @@ def main() -> int:
             if extra.exists():
                 shutil.rmtree(extra, ignore_errors=True)
 
+    # 3) música de fundo por baixo do som do vídeo
+    if musica_path is not None:
+        temporario_mus = pasta / "_com_musica.mp4"
+        print(f"Colocando a música de fundo: {musica.descrever(musica_path)}...")
+        try:
+            volume_usado = musica.misturar(saida, musica_path, temporario_mus,
+                                           volume_db=args.volume_musica, fade=args.musica_fade)
+            temporario_mus.replace(saida)
+        except (RuntimeError, ValueError) as erro:
+            if temporario_mus.exists():
+                temporario_mus.unlink()
+            print(f"ERRO: {erro}", file=sys.stderr)
+            return 1
+
     print()
     print(f"Vídeo final: {saida}")
     print(f"Formato: {largura}x{altura}")
@@ -444,6 +480,8 @@ def main() -> int:
         if capitulos:
             extra += f", {len(capitulos)} capítulo(s)"
         print(f"Visual: documentario (colagem de papel rasgado{extra})")
+    if musica_path is not None:
+        print(f"Música de fundo: {musica.descrever(musica_path)} (volume {volume_usado:g} dB)")
     print(f"Arquivo gerado com sucesso: {saida}")
     return 0
 
