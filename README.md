@@ -16,6 +16,7 @@ originais. O projeto não copia arquivos nem instruções de terceiros.
 | `/limpar` | Corta pausas, erros e trechos ruins. Sem legenda, a não ser que você peça. | `edit/final.mp4` cortado |
 | `/reels` | Corta as pausas e gera um vídeo vertical 1080x1920 com legenda em destaque. | `edit/final.mp4` (9:16) |
 | `/premiere` | Gera um XML para abrir no Adobe Premiere com todos os arquivos de uma pasta (ou um vídeo já cortado). Sincroniza áudios separados pelo som. | `edit/premiere.xml` ou `PASTA/edit/premiere.xml` |
+| `/narrar` | Cria uma narração com voz artificial (edge-tts) e, se quiser, coloca no vídeo. | `edit/narracao.mp3` e `edit/final_narrado.mp4` |
 
 Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 "tira o trecho onde eu erro a palavra X", "corta do minuto 1:10 até 1:25".
@@ -32,6 +33,7 @@ Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 - **FFmpeg** (Windows: `winget install Gyan.FFmpeg` · Mac: `brew install ffmpeg`)
 - **Python 3.10 ou mais novo** (Windows: `winget install Python.Python.3.12` · Mac: `brew install python`)
 - **faster-whisper** (o instalador tenta instalar sozinho; se não der: `python -m pip install faster-whisper`)
+- **edge-tts**, só para narração (o instalador tenta instalar sozinho; se não der: `python -m pip install edge-tts`). Precisa de internet e manda o texto para o serviço online de leitura da Microsoft.
 - **[OpenCode](https://opencode.ai)** para ser o assistente. Também funciona com o Claude Code, se você já usa.
 - Um modelo de IA no OpenCode. Há opção grátis: o **DeepSeek V4.1 Flash 1214** em
   OpenCode Zen (`deepseek-v4.1-flash-free`) ou em OrcaRouter
@@ -63,11 +65,11 @@ bash instalar.sh
 
 O instalador:
 
-1. Confere o FFmpeg, o Python e o faster-whisper (e tenta instalar o que falta).
+1. Confere o FFmpeg, o Python, o faster-whisper e o edge-tts (e tenta instalar o que falta).
 2. Copia os scripts para `~/.minha-maquina/scripts` (Windows: `%USERPROFILE%\.minha-maquina\scripts`).
-3. Copia os comandos `/legendas`, `/limpar`, `/reels` e `/premiere` e a skill
-   `maquina-de-edicao` para `~/.config/opencode/` (o assistente acha essa pasta
-   sozinho em qualquer pasta de vídeo).
+3. Copia os comandos `/legendas`, `/limpar`, `/reels`, `/premiere` e `/narrar`
+   e a skill `maquina-de-edicao` para `~/.config/opencode/` (o assistente acha
+   essa pasta sozinho em qualquer pasta de vídeo).
 4. Se existir a pasta `~/.claude`, instala lá também, para o Claude Code.
 
 Para atualizar, rode `git pull` e o instalador de novo.
@@ -77,11 +79,12 @@ Para atualizar, rode `git pull` e o instalador de novo.
 1. Crie uma pasta para cada vídeo, por exemplo `Videos/MeuReels`, e coloque a
    gravação dentro dela na pasta `bruto/`.
 2. Abra o terminal nessa pasta e rode `opencode`.
-3. Digite `/reels`, `/legendas`, `/limpar` ou `/premiere`. Exemplos:
+3. Digite `/reels`, `/legendas`, `/limpar`, `/premiere` ou `/narrar`. Exemplos:
    - `/reels`
    - `/legendas bruto/gravacao.mp4`
    - `/limpar corta as pausas e tira o trecho que eu falo "então né"`
    - `/premiere C:\Videos\MeusClipes`
+   - `/narrar leia este texto por cima do vídeo: "Hoje eu vou mostrar três dicas..."`
 4. O assistente transcreve, mostra os cortes e espera a sua confirmação.
    Depois de dizer "pode exportar", ele gera `edit/final.mp4`.
 
@@ -126,6 +129,40 @@ python scripts/premiere.py bruto/gravacao.mp4 --cortes edit/cortes.json \
   --transcricao edit/transcricao.json --saida edit/premiere.xml
 ```
 
+## Narração com voz artificial (edge-tts)
+
+O `/narrar` usa a biblioteca **edge-tts**, que transforma texto em voz pelo
+serviço online de leitura da Microsoft (o mesmo do navegador Edge). É grátis
+e não precisa de chave, mas **precisa de internet** e envia o texto para esse
+serviço. Não use texto confidencial. O edge-tts não é oficial da Microsoft e
+pode mudar ou parar sem aviso.
+
+- **Só o áudio**: `python scripts/narrar.py "Texto da narração."` gera
+  `edit/narracao.mp3`. Se existir `edit/roteiro.txt`, dá para rodar sem
+  escrever o texto na linha de comando (`--texto-arquivo` também aceita outro
+  arquivo).
+- **Dentro do vídeo**: acrescente `--video edit/final.mp4 --saida edit/final_narrado.mp4`.
+  No modo padrão (`--modo misturar`), a narração entra por cima do som
+  original, que fica mais baixo (`--volume-original -12`, em dB). Com
+  `--modo substituir`, o som original sai e fica só a narração. `--inicio 2.5`
+  faz a narração começar em 2,5 s. Se a narração passar do fim do vídeo, o
+  script avisa e corta o resto. A imagem não é recodificada quando o formato
+  permite; só o áudio é refeito.
+- **Vozes**: `pt-BR-FranciscaNeural` (feminina, padrão) e
+  `pt-BR-AntonioNeural` (masculina). Veja todas com `--listar-vozes` (ou
+  `--idioma todos`). `--velocidade 10` fala 10% mais rápido, `--velocidade -15`
+  mais devagar; `--tom -10` deixa mais grave; `--volume-voz 20` deixa a voz
+  mais alta.
+- Se você cortou o vídeo antes, narre o `edit/final.mp4` já cortado.
+
+No terminal, sem o assistente:
+
+```bash
+python scripts/narrar.py --texto-arquivo edit/roteiro.txt
+python scripts/narrar.py --texto-arquivo edit/roteiro.txt --voz pt-BR-AntonioNeural \
+  --video edit/final.mp4 --modo misturar --inicio 0 --saida edit/final_narrado.mp4
+```
+
 ## Estrutura de pastas
 
 Cada vídeo:
@@ -140,6 +177,9 @@ MeuReels/
     legendas.ass
     final.mp4
     premiere.xml            <- XML para importar no Adobe Premiere
+    roteiro.txt             <- texto da narração (opcional)
+    narracao.mp3            <- voz artificial gerada pelo edge-tts
+    final_narrado.mp4       <- vídeo com a narração
 ```
 
 Este repositório:
@@ -150,6 +190,7 @@ Este repositório:
   commands/limpar.md        <- /limpar
   commands/reels.md         <- /reels
   commands/premiere.md      <- /premiere
+  commands/narrar.md        <- /narrar
   skills/maquina-de-edicao/SKILL.md   <- regras e passo a passo do assistente
 scripts/
   comum.py                  <- funções de tempo e JSON
@@ -157,6 +198,7 @@ scripts/
   cortes.py                 <- monta a lista de cortes
   exportar.py               <- FFmpeg: cortar, enquadrar, legendar, exportar
   premiere.py               <- XML para o Adobe Premiere (vídeo ou pasta, com sincronia de áudio)
+  narrar.py                 <- narração com voz artificial (edge-tts) e vídeo com narração
 instalar.sh / instalar.ps1  <- instalação para o seu usuário
 AGENTS.md                   <- guia curto para quem for mexer no código
 ```
@@ -177,6 +219,9 @@ AGENTS.md                   <- guia curto para quem for mexer no código
    vídeo são comparados com o som dos vídeos (correlação das ondas) e entram
    na posição em que o som bate, em faixas extras. Com um vídeo e `--cortes`,
    ele usa os mesmos trechos que ficam e transforma cada legenda em marcador.
+5. `narrar.py` gera a narração em MP3 com o edge-tts e, com `--video`, junta a
+   voz ao vídeo com o FFmpeg (misturando com o som original ou trocando por
+   ela).
 
 Os scripts também funcionam sozinhos, sem IA. Exemplo:
 
@@ -213,11 +258,22 @@ Use `--help` em cada script para ver todas as opções.
   está muito baixo ou o áudio não corresponde a nenhum vídeo da pasta.
 - **`falta o numpy`**: rode `python -m pip install numpy` (ele já vem com o
   faster-whisper). Sem ele, os áudios entram em sequência, sem sincronia.
+- **`falta instalar o edge-tts`**: rode `python -m pip install edge-tts`.
+- **`ERRO ao gerar a narração`**: o edge-tts não conseguiu falar. Confira a
+  internet e o nome da voz (`--listar-vozes`). Se estiver tudo certo, o
+  serviço da Microsoft pode estar fora do ar ou limitando os pedidos; tente
+  de novo ou escolha outra voz.
+- **`--saida não pode ser o mesmo arquivo do --video`**: escolha outro nome
+  para o vídeo com narração (ex.: `edit/final_narrado.mp4`).
+- **A narração passou do fim do vídeo**: o script avisa e corta o resto. Se
+  quiser a fala inteira, diminua `--velocidade` (ex.: `--velocidade -10`),
+  comece antes (`--inicio 0`) ou use um vídeo mais longo.
 
 ## Créditos e licença
 
 Feito para uso pessoal. Licença MIT (veja `LICENSE`).
 
 Usa por baixo: [FFmpeg](https://ffmpeg.org/), [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
-[OpenCode](https://opencode.ai) e o modelo DeepSeek V4.1 Flash 1214 da DeepSeek.
+[edge-tts](https://github.com/rany2/edge-tts), [OpenCode](https://opencode.ai) e o modelo
+DeepSeek V4.1 Flash 1214 da DeepSeek.
 Esses projetos e o modelo têm suas próprias licenças e termos.
