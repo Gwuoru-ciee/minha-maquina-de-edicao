@@ -2,6 +2,9 @@
 bruto/
 edit/
 
+# fonte baixada pelo script/instalador (binário)
+fonts/Inter-Bold.ttf
+
 # Python
 __pycache__/
 *.pyc

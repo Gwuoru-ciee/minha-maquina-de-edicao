@@ -5,8 +5,8 @@ Guia curto para agentes de IA que forem mexer neste repositório.
 ## O que é
 
 Conjunto de comandos e uma skill para o OpenCode (e Claude Code) que editam
-vídeo com FFmpeg. Cinco comandos: `/legendas`, `/limpar`, `/reels`,
-`/premiere` e `/narrar`.
+vídeo com FFmpeg. Seis comandos: `/legendas`, `/limpar`, `/reels`,
+`/premiere`, `/narrar` e `/documentario`.
 
 ## Regras do projeto
 
@@ -29,6 +29,20 @@ vídeo com FFmpeg. Cinco comandos: `/legendas`, `/limpar`, `/reels`,
   (tempos em segundos, do vídeo original).
 - `edit/cortes.json`: `{duracao, manter: [{inicio, fim}], removido: [{inicio, fim}], total_manter, total_remover}`
 - `exportar.py` gera: `edit/final.mp4`, `edit/legendas.srt`, `edit/legendas.ass`.
+  `--estilo documentario`: legenda Inter Bold, branca com borda preta (contorno
+  ~0,37% do lado menor). `--visual documentario`: filtros `FILTRO_LOOK` (eq,
+  colorbalance, vignette, noise), barras 2:1 em vídeo deitado (`--sem-barras`
+  desliga) e colagem: `colagem.py` gera `edit/_colagem/*.png` (papel rasgado,
+  RGBA escrito com zlib/struct, sombra e textura) e `edit/_colagem/colagem.ass`
+  (título/capítulos com `\fad` e `\frz`); o FFmpeg anima os papéis com `overlay`
+  (expressões `if`/`sin`) e `fade` alpha. Opções: `--titulo`, `--intro SEG`,
+  `--capitulo "TEXTO@SEG"` (pode repetir). A fonte Inter Bold não fica no Git
+  (binário): `colagem.garantir_fontes` usa `fonts/Inter-Bold.ttf` (ao lado de
+  `scripts/`, em `~/.minha-maquina/fonts` quando instalado) ou baixa o
+  subconjunto latino (~67 KB) de `FONTE_URLS` (Fontsource/jsDelivr); copia para
+  `edit/_fontes` e usa `fontsdir=_fontes` (relativo à pasta `edit`, que é o cwd
+  do FFmpeg). `edit/_colagem` e `edit/_fontes` são apagados no fim. Sem internet
+  e sem a fonte, avisa e usa Arial.
 - `premiere.py` gera: `edit/premiere.xml` (ou `PASTA/edit/premiere.xml` quando a
   entrada é uma pasta). É Final Cut Pro 7 XML (`xmeml` v4), que o Premiere
   importa em Arquivo > Importar. Não é um `.prproj`. Com um vídeo e
@@ -95,6 +109,20 @@ python3 scripts/narrar.py --listar-vozes
 Confira com `ffprobe` (o vídeo mantém a duração; o áudio tem a narração). Sem
 edge-tts o script deve sair com código 2 e mostrar `python -m pip install edge-tts`.
 
+O visual documentario não precisa de internet:
+
+```bash
+python3 scripts/exportar.py /tmp/teste.mp4 --transcricao /tmp/out/transcricao.json \
+  --legendas --estilo documentario --visual documentario \
+  --titulo "A HISTORIA DO CAFE" --capitulo "PARTE 1@2.0" --intro 2 \
+  --saida /tmp/out/doc.mp4
+```
+
+Tire quadros (`ffmpeg -ss 1.5 -i /tmp/out/doc.mp4 -frames:v 1 /tmp/out/q.png`) e
+confira a colagem (papéis com sombra, fitas, título), as barras e a legenda
+Inter Bold branca com borda preta. Teste também `--formato vertical`. Sem
+internet e sem `fonts/Inter-Bold.ttf`, deve avisar e usar Arial.
+
 ## Instalação para o usuário
 
 `instalar.sh` (Mac/Linux) e `instalar.ps1` (Windows) copiam:
@@ -102,6 +130,7 @@ edge-tts o script deve sair com código 2 e mostrar `python -m pip install edge-
 - `scripts/*.py` → `~/.minha-maquina/scripts/`
 - `.opencode/skills/maquina-de-edicao/` → `~/.config/opencode/skills/` (e `~/.claude/skills/` se existir)
 - `.opencode/commands/*.md` → `~/.config/opencode/commands/` (e `~/.claude/commands/` se existir)
+- fonte Inter Bold → `~/.minha-maquina/fonts/` (copia `fonts/Inter-Bold.ttf` se existir; senão baixa)
 
 Os instaladores copiam todos os `.md` de `commands/` e todos os `.py` de
 `scripts/`; não precisa mudar nada neles ao acrescentar um comando ou script.

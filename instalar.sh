@@ -61,13 +61,32 @@ mkdir -p "$DESTINO/scripts"
 cp "$ORIGEM/scripts/"*.py "$DESTINO/scripts/"
 chmod +x "$DESTINO/scripts/"*.py
 ok "Scripts copiados para $DESTINO/scripts"
+mkdir -p "$DESTINO/fonts"
+if [ -s "$ORIGEM/fonts/Inter-Bold.ttf" ]; then
+  cp "$ORIGEM/fonts/Inter-Bold.ttf" "$DESTINO/fonts/"
+fi
+if [ -s "$DESTINO/fonts/Inter-Bold.ttf" ]; then
+  ok "Fonte Inter Bold em $DESTINO/fonts"
+elif [ -n "$PY" ]; then
+  if "$PY" - "$DESTINO/fonts/Inter-Bold.ttf" >/dev/null 2>&1 <<'PYEOF'
+import sys, urllib.request
+d = urllib.request.urlopen("https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-700-normal.ttf", timeout=20).read()
+assert d[:4] == b"\x00\x01\x00\x00" and len(d) > 20000
+open(sys.argv[1], "wb").write(d)
+PYEOF
+  then
+    ok "Fonte Inter Bold baixada para $DESTINO/fonts"
+  else
+    echo "  [aviso] Nao consegui baixar a fonte Inter Bold. O estilo documentario usa Arial ate a fonte existir (o exportar tenta baixar de novo)."
+  fi
+fi
 
 # 3) Comandos e skill do OpenCode
 mkdir -p "$CONFIG_OPENCODE/commands" "$CONFIG_OPENCODE/skills"
 rm -rf "$CONFIG_OPENCODE/skills/maquina-de-edicao"
 cp -R "$ORIGEM/.opencode/skills/maquina-de-edicao" "$CONFIG_OPENCODE/skills/"
 cp "$ORIGEM/.opencode/commands/"*.md "$CONFIG_OPENCODE/commands/"
-ok "Comandos /legendas, /limpar, /reels, /premiere e /narrar instalados para o OpenCode"
+ok "Comandos /legendas, /limpar, /reels, /premiere, /narrar e /documentario instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 if [ -d "$HOME/.claude" ]; then
@@ -88,4 +107,4 @@ echo
 echo "Como usar:"
 echo "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto/"
 echo "  2. Abra o terminal nessa pasta e rode: opencode"
-echo "  3. Digite /reels, /legendas, /limpar, /premiere ou /narrar"
+echo "  3. Digite /reels, /legendas, /limpar, /premiere, /narrar ou /documentario"

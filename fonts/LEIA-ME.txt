@@ -1,0 +1,17 @@
+Fonte Inter Bold (legendas e títulos do estilo documentário)
+=============================================================
+
+O arquivo Inter-Bold.ttf não fica guardado neste repositório (é um binário).
+Quem baixa é o instalador (instalar.sh / instalar.ps1) ou o próprio
+exportar.py na primeira vez que o estilo documentário é usado:
+
+- Inter Bold, subconjunto latino (cobre o português), ~67 KB
+- Origem: Fontsource CDN  https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-700-normal.ttf
+- Projeto Inter: https://rsms.me/inter/  (autores: The Inter Project Authors)
+- Licença: SIL Open Font License 1.1  https://openfontlicense.org
+
+O arquivo fica em:
+- instalado: ~/.minha-maquina/fonts/Inter-Bold.ttf
+- direto do repositório: fonts/Inter-Bold.ttf (criado na primeira vez)
+
+Sem internet e sem o arquivo, as legendas e os títulos usam Arial.

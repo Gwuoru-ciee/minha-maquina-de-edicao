@@ -71,6 +71,19 @@ if ($pyOk) {
 New-Item -ItemType Directory -Force -Path (Join-Path $Destino "scripts") | Out-Null
 Copy-Item (Join-Path $Origem "scripts\*.py") (Join-Path $Destino "scripts") -Force
 Ok "Scripts copiados para $Destino\scripts"
+$fontsDest = Join-Path $Destino "fonts"
+New-Item -ItemType Directory -Force -Path $fontsDest | Out-Null
+$fonteOrigem = Join-Path $Origem "fonts\Inter-Bold.ttf"
+if (Test-Path $fonteOrigem) { Copy-Item $fonteOrigem (Join-Path $fontsDest "Inter-Bold.ttf") -Force }
+$fonteDest = Join-Path $fontsDest "Inter-Bold.ttf"
+if (-not (Test-Path $fonteDest) -and $pyOk) {
+  & python -c "import sys, urllib.request; d = urllib.request.urlopen('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-700-normal.ttf', timeout=20).read(); assert d[:4] == b'\x00\x01\x00\x00' and len(d) > 20000; open(sys.argv[1], 'wb').write(d)" $fonteDest *> $null
+}
+if (Test-Path $fonteDest) {
+  Ok "Fonte Inter Bold em $fontsDest"
+} else {
+  Write-Host "  [aviso] Nao consegui baixar a fonte Inter Bold. O estilo documentario usa Arial ate a fonte existir (o exportar tenta baixar de novo)."
+}
 
 # 3) Comandos e skill do OpenCode
 New-Item -ItemType Directory -Force -Path (Join-Path $ConfigOpencode "commands"), (Join-Path $ConfigOpencode "skills") | Out-Null
@@ -78,7 +91,7 @@ $skillDest = Join-Path $ConfigOpencode "skills\maquina-de-edicao"
 if (Test-Path $skillDest) { Remove-Item -Recurse -Force $skillDest }
 Copy-Item -Recurse (Join-Path $Origem ".opencode\skills\maquina-de-edicao") $skillDest
 Copy-Item (Join-Path $Origem ".opencode\commands\*.md") (Join-Path $ConfigOpencode "commands") -Force
-Ok "Comandos /legendas, /limpar, /reels, /premiere e /narrar instalados para o OpenCode"
+Ok "Comandos /legendas, /limpar, /reels, /premiere, /narrar e /documentario instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 $claude = Join-Path $HOME ".claude"
@@ -101,4 +114,4 @@ Write-Host ""
 Write-Host "Como usar:"
 Write-Host "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto\"
 Write-Host "  2. Abra o terminal nessa pasta e rode: opencode"
-Write-Host "  3. Digite /reels, /legendas, /limpar, /premiere ou /narrar"
+Write-Host "  3. Digite /reels, /legendas, /limpar, /premiere, /narrar ou /documentario"
