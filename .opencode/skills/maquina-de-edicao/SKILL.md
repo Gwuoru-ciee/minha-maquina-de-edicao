@@ -1,6 +1,6 @@
 ---
 name: maquina-de-edicao
-description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original e gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira). Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere ou "editar este vídeo".
+description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original e gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira, sincronizando áudios separados pelo som). Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere ou "editar este vídeo".
 ---
 
 # Minha Máquina de Edição
@@ -11,7 +11,7 @@ Use os scripts instalados em `~/.minha-maquina/scripts/`:
 - `transcrever.py` — fala em texto, com o tempo de cada palavra.
 - `cortes.py` — monta a lista de cortes (não altera o vídeo).
 - `exportar.py` — corta, enquadra e coloca legendas com o FFmpeg.
-- `premiere.py` — gera `premiere.xml` para abrir no Adobe Premiere (um vídeo cortado ou todos os arquivos de uma pasta).
+- `premiere.py` — gera `premiere.xml` para abrir no Adobe Premiere (um vídeo cortado ou todos os arquivos de uma pasta; sincroniza áudios separados pelo som).
 
 No Windows os scripts ficam em `%USERPROFILE%\.minha-maquina\scripts\`.
 Use `python` (Windows) ou `python3` (Mac/Linux) para rodar. Se o caminho
@@ -137,8 +137,15 @@ e levar todos os arquivos dela para o Premiere.
      `--saida CAMINHO`.
    - Um vídeo com os cortes já feitos e as legendas como marcadores:
      `python ~/.minha-maquina/scripts/premiere.py VIDEO --cortes edit/cortes.json --transcricao edit/transcricao.json --saida edit/premiere.xml`
+   - Se a pasta tiver áudios separados dos vídeos (wav, mp3, etc.), o script
+     sincroniza cada um pelo som e põe nas faixas A3, A4... (o som da câmera
+     fica em A1/A2). Só use `--sem-sincronizar` se o usuário pedir para não
+     sincronizar.
 4. Mostre o que entrou: quantos arquivos (ou trechos), a duração e onde o XML
-   ficou.
+   ficou. Se aparecerem linhas `Sincronizado: ARQUIVO -> faixa A3, entra em
+   ...`, conte em uma frase onde cada áudio externo ficou e lembre que o som
+   da câmera continua em A1/A2. Se aparecer `AVISO` de áudio não sincronizado,
+   avise que o arquivo ficou no início das faixas extras para ajuste na mão.
 5. Ensine o caminho no Premiere: Arquivo > Importar, escolher o XML. Avise
    para não mover os arquivos originais; se o Premiere pedir para localizar a
    mídia, aponte para a pasta original.

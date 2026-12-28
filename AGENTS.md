@@ -34,7 +34,10 @@ vídeo com FFmpeg. Quatro comandos: `/legendas`, `/limpar`, `/reels` e
   `--cortes`, usa os trechos de `manter`; com `--transcricao`, cada legenda
   vira um `<marker>` da sequência. Sem `--cortes`, todos os arquivos de mídia
   da pasta (e subpastas, menos `edit/`) entram um depois do outro, em ordem de
-  nome.
+  nome. Áudios sem vídeo são sincronizados com o som dos vídeos (correlação
+  normalizada das ondas, via numpy, 2–8 kHz) e vão para faixas extras depois
+  das da câmera (`canais_offset`); cada trecho tem `rec_ini_f` explícito em
+  quadros no XML. `--sem-sincronizar` desliga isso e volta ao modo sequencial.
 
 ## Como testar
 
@@ -63,6 +66,11 @@ arquivo, sequência sem sobreposição, links dos clipitems simétricos):
 python3 scripts/premiere.py /tmp/out --saida /tmp/out/premiere.xml
 python3 scripts/premiere.py /tmp/teste.mp4 --cortes /tmp/out/cortes.json --saida /tmp/out/premiere.xml
 ```
+
+A sincronia precisa do numpy (vem com o faster-whisper). Para testar, ponha
+numa pasta um vídeo com som e um áudio separado com o mesmo som (deslocado):
+o relatório deve mostrar `Sincronizado: ... entra em ...` e o clipitem de áudio
+deve começar no quadro correspondente, em A3/A4...
 
 ## Instalação para o usuário
 
