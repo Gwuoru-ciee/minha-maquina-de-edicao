@@ -1,6 +1,6 @@
 ---
 name: maquina-de-edicao
-description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original, gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira, sincronizando áudios separados pelo som), cria narração com voz artificial (edge-tts) para colocar no vídeo e monta o estilo documentário com colagem de papel rasgado animada e legenda Inter Bold branca com borda preta. Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere, /narrar, /documentario ou "editar este vídeo".
+description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original, gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira, sincronizando áudios separados pelo som), cria narração com voz artificial (edge-tts) para colocar no vídeo, monta o estilo documentário com colagem de papel rasgado animada e legenda Inter Bold branca com borda preta e coloca música de fundo da biblioteca (músicas CC0). Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere, /narrar, /documentario, /musica ou "editar este vídeo".
 ---
 
 # Minha Máquina de Edição
@@ -14,6 +14,7 @@ Use os scripts instalados em `~/.minha-maquina/scripts/`:
 - `premiere.py` — gera `premiere.xml` para abrir no Adobe Premiere (um vídeo cortado ou todos os arquivos de uma pasta; sincroniza áudios separados pelo som).
 - `narrar.py` — narração com voz artificial (edge-tts): gera `edit/narracao.mp3` e, com `--video`, o vídeo com a narração.
 - `colagem.py` — usado pelo `exportar.py` no visual documentário: papéis rasgados, título e capítulos (você não chama direto).
+- `musica.py` — biblioteca de músicas de fundo CC0 (pasta `~/.minha-maquina/musicas`): lista, baixa e mistura a música no vídeo.
 
 No Windows os scripts ficam em `%USERPROFILE%\.minha-maquina\scripts\`.
 Use `python` (Windows) ou `python3` (Mac/Linux) para rodar. Se o caminho
@@ -124,7 +125,8 @@ cortes e a legenda animada em destaque.
    mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4). Se quiser uma
    narração com voz artificial, ofereça o Fluxo 5 (Narração). Se quiser o
    clima de documentário (visual de filme, colagem de papel animada e legenda
-   Inter Bold), ofereça o Fluxo 6 (Documentário).
+   Inter Bold), ofereça o Fluxo 6 (Documentário). Se quiser música de fundo,
+   ofereça o Fluxo 7 (Música de fundo).
 
 ## Fluxo 4 — Premiere (`/premiere`)
 
@@ -219,9 +221,43 @@ legenda em Inter Bold, branca com borda preta.
    - Sem abertura: `--intro 0`. Sem barras: `--sem-barras`.
    - Se o usuário só quer a legenda branca com borda preta em Inter Bold, sem
      o visual de filme, use só `--estilo documentario` (sem `--visual`).
+   - Se ele também quiser música de fundo, acrescente `--musica NOME` (veja o
+     Fluxo 7; `epica` combina com documentário).
 5. Informe: `edit/final.mp4`, a duração, o título e os capítulos usados.
 6. Se aparecer `AVISO: fonte Inter não encontrada`, a legenda saiu em Arial:
    rode o instalador de novo para copiar `fonts/Inter-Bold.ttf`.
+
+## Fluxo 7 — Música de fundo (`/musica`)
+
+Quando o usuário quer uma música por baixo do vídeo. A biblioteca tem músicas
+CC0 (domínio público; pode usar sem dar crédito) e fica em
+`~/.minha-maquina/musicas`. Se o usuário tiver a própria música, use o caminho
+do arquivo dele; não baixe música com direitos autorais.
+
+1. Veja a biblioteca:
+   `python ~/.minha-maquina/scripts/musica.py --listar`
+   (mostra o que já está baixado e o que falta). Se faltar alguma, rode
+   `python ~/.minha-maquina/scripts/musica.py --baixar` (precisa de internet).
+2. Escolha pela vibe que o usuário pediu (`--humor` filtra: alegre, calma,
+   documentario, emocional, tensao). Se ele não disse, pergunte ou use `calma`
+   para fala/narração e `epica` para documentário. Diga o nome, o título, o
+   autor e que é CC0 (grátis, sem crédito obrigatório).
+3. O jeito preferido é colocar na exportação: acrescente `--musica NOME` ao
+   `exportar.py` (opcional: `--volume-musica -18` em dB, padrão -18;
+   `--musica-fade 1.5` para a entrada e saída suaves). Ex.:
+   `python exportar.py VIDEO --cortes edit/cortes.json --formato original --legendas --transcricao edit/transcricao.json --musica calma --saida edit/final.mp4`
+   Funciona junto com cortes, formatos, legendas e o visual documentário.
+4. Se o vídeo já está pronto (`edit/final.mp4`), use:
+   `python ~/.minha-maquina/scripts/musica.py --video edit/final.mp4 --musica NOME --saida edit/final_com_musica.mp4`
+   O vídeo não é recodificado; só o áudio é refeito.
+5. A música entra por baixo do som original (o som original fica no volume
+   normal), repete sozinha se for mais curta que o vídeo e para no fim do
+   vídeo. Para deixar a música mais alta, use `--volume-musica -12`; mais
+   baixa, `--volume-musica -24`. Se o vídeo não tem som, fica só a música,
+   no volume cheio (0 dB).
+6. Informe: o vídeo gerado, o nome e o autor da música, o volume e a duração.
+7. Se aparecer `ERRO: música não encontrada`, confira o nome com `--listar`
+   ou passe o caminho de um arquivo de áudio.
 
 ## Coisas que o `exportar.py` já faz sozinho
 
