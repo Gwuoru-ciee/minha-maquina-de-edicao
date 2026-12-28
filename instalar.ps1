@@ -50,6 +50,23 @@ if ($pyOk) {
   }
 }
 
+if ($pyOk) {
+  & python -c "import edge_tts" 2>$null
+  if ($LASTEXITCODE -eq 0) {
+    Ok "edge-tts"
+  } else {
+    Write-Host "  [falta] edge-tts (so para narracao). Tentando instalar para o seu usuario..."
+    & python -m pip install --user edge-tts *> $null
+    & python -c "import edge_tts" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+      Ok "edge-tts (instalado agora)"
+    } else {
+      Write-Host "  Nao consegui instalar sozinho. Rode: python -m pip install edge-tts"
+      $script:falhas++
+    }
+  }
+}
+
 # 2) Scripts
 New-Item -ItemType Directory -Force -Path (Join-Path $Destino "scripts") | Out-Null
 Copy-Item (Join-Path $Origem "scripts\*.py") (Join-Path $Destino "scripts") -Force
@@ -61,7 +78,7 @@ $skillDest = Join-Path $ConfigOpencode "skills\maquina-de-edicao"
 if (Test-Path $skillDest) { Remove-Item -Recurse -Force $skillDest }
 Copy-Item -Recurse (Join-Path $Origem ".opencode\skills\maquina-de-edicao") $skillDest
 Copy-Item (Join-Path $Origem ".opencode\commands\*.md") (Join-Path $ConfigOpencode "commands") -Force
-Ok "Comandos /legendas, /limpar, /reels e /premiere instalados para o OpenCode"
+Ok "Comandos /legendas, /limpar, /reels, /premiere e /narrar instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 $claude = Join-Path $HOME ".claude"
@@ -84,4 +101,4 @@ Write-Host ""
 Write-Host "Como usar:"
 Write-Host "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto\"
 Write-Host "  2. Abra o terminal nessa pasta e rode: opencode"
-Write-Host "  3. Digite /reels, /legendas, /limpar ou /premiere"
+Write-Host "  3. Digite /reels, /legendas, /limpar, /premiere ou /narrar"

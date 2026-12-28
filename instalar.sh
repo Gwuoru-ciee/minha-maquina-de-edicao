@@ -44,6 +44,18 @@ elif [ -n "$PY" ]; then
   fi
 fi
 
+if [ -n "$PY" ] && "$PY" -c 'import edge_tts' >/dev/null 2>&1; then
+  ok "edge-tts"
+elif [ -n "$PY" ]; then
+  echo "  [falta] edge-tts (so para narracao). Tentando instalar para o seu usuario..."
+  if "$PY" -m pip install --user edge-tts >/dev/null 2>&1 && "$PY" -c 'import edge_tts' >/dev/null 2>&1; then
+    ok "edge-tts (instalado agora)"
+  else
+    echo "  Nao consegui instalar sozinho. Rode: $PY -m pip install edge-tts"
+    falhas=$((falhas + 1))
+  fi
+fi
+
 # 2) Scripts
 mkdir -p "$DESTINO/scripts"
 cp "$ORIGEM/scripts/"*.py "$DESTINO/scripts/"
@@ -55,7 +67,7 @@ mkdir -p "$CONFIG_OPENCODE/commands" "$CONFIG_OPENCODE/skills"
 rm -rf "$CONFIG_OPENCODE/skills/maquina-de-edicao"
 cp -R "$ORIGEM/.opencode/skills/maquina-de-edicao" "$CONFIG_OPENCODE/skills/"
 cp "$ORIGEM/.opencode/commands/"*.md "$CONFIG_OPENCODE/commands/"
-ok "Comandos /legendas, /limpar, /reels e /premiere instalados para o OpenCode"
+ok "Comandos /legendas, /limpar, /reels, /premiere e /narrar instalados para o OpenCode"
 
 # 4) Claude Code, se existir na maquina
 if [ -d "$HOME/.claude" ]; then
@@ -76,4 +88,4 @@ echo
 echo "Como usar:"
 echo "  1. Crie uma pasta para o video e coloque a gravacao dentro dela em bruto/"
 echo "  2. Abra o terminal nessa pasta e rode: opencode"
-echo "  3. Digite /reels, /legendas, /limpar ou /premiere"
+echo "  3. Digite /reels, /legendas, /limpar, /premiere ou /narrar"

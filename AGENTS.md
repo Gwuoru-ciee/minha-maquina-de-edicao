@@ -5,14 +5,15 @@ Guia curto para agentes de IA que forem mexer neste repositório.
 ## O que é
 
 Conjunto de comandos e uma skill para o OpenCode (e Claude Code) que editam
-vídeo com FFmpeg. Quatro comandos: `/legendas`, `/limpar`, `/reels` e
-`/premiere`.
+vídeo com FFmpeg. Cinco comandos: `/legendas`, `/limpar`, `/reels`,
+`/premiere` e `/narrar`.
 
 ## Regras do projeto
 
 - Textos de comandos, skill e mensagens dos scripts são em português.
-- Nada de dependências pagas. Python: só biblioteca padrão + faster-whisper.
-  FFmpeg faz o trabalho pesado.
+- Nada de dependências pagas. Python: só biblioteca padrão + faster-whisper
+  + edge-tts (este só para narração; usa o serviço online de leitura da
+  Microsoft e precisa de internet). FFmpeg faz o trabalho pesado.
 - Os scripts são independentes e usam só a linha de comando (`argparse`).
   `comum.py` guarda funções de tempo/formatação e JSON.
 - Os scripts **nunca** escrevem fora da pasta `edit/`. Não apague arquivos
@@ -38,6 +39,15 @@ vídeo com FFmpeg. Quatro comandos: `/legendas`, `/limpar`, `/reels` e
   normalizada das ondas, via numpy, 2–8 kHz) e vão para faixas extras depois
   das da câmera (`canais_offset`); cada trecho tem `rec_ini_f` explícito em
   quadros no XML. `--sem-sincronizar` desliga isso e volta ao modo sequencial.
+- `narrar.py` gera `edit/narracao.mp3` com o edge-tts. O texto vem do
+  argumento, de `--texto-arquivo` ou de `edit/roteiro.txt`. Voz padrão:
+  `pt-BR-FranciscaNeural` (`--listar-vozes` mostra as opções). Com `--video`,
+  gera `edit/final_narrado.mp4`: `--modo misturar` (padrão) abaixa o som
+  original (`--volume-original -12` dB) e põe a narração por cima (`amix` +
+  `alimiter`); `--modo substituir` troca o som pela narração; `--inicio`
+  atrasa o começo da narração; o áudio é cortado no fim do vídeo. O vídeo é
+  copiado (`-c:v copy`) quando o contêiner e o codec permitem; senão, é
+  recodificado em h264. `--saida` não pode ser o mesmo arquivo do `--video`.
 
 ## Como testar
 
@@ -71,6 +81,19 @@ A sincronia precisa do numpy (vem com o faster-whisper). Para testar, ponha
 numa pasta um vídeo com som e um áudio separado com o mesmo som (deslocado):
 o relatório deve mostrar `Sincronizado: ... entra em ...` e o clipitem de áudio
 deve começar no quadro correspondente, em A3/A4...
+
+A narração precisa do edge-tts e de internet (o texto vai para o serviço
+online da Microsoft). Para testar:
+
+```bash
+python3 scripts/narrar.py "Teste de narração." --audio /tmp/out/narracao.mp3
+python3 scripts/narrar.py "Teste de narração." --audio /tmp/out/narracao.mp3 \
+  --video /tmp/teste.mp4 --modo misturar --saida /tmp/out/final_narrado.mp4
+python3 scripts/narrar.py --listar-vozes
+```
+
+Confira com `ffprobe` (o vídeo mantém a duração; o áudio tem a narração). Sem
+edge-tts o script deve sair com código 2 e mostrar `python -m pip install edge-tts`.
 
 ## Instalação para o usuário
 
