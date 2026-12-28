@@ -1,6 +1,6 @@
 ---
 name: maquina-de-edicao
-description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original e gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira, sincronizando áudios separados pelo som). Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere ou "editar este vídeo".
+description: Edita vídeos por comandos em português. Corta silêncios e erros, transcreve a fala, gera legenda (.srt e queimada), exporta em 9:16, 1:1 ou no formato original, gera XML para o Adobe Premiere (de um vídeo cortado ou de uma pasta inteira, sincronizando áudios separados pelo som) e cria narração com voz artificial (edge-tts) para colocar no vídeo. Use quando estiver em uma pasta de vídeo com a subpasta bruto/, ou quando o usuário pedir /legendas, /limpar, /reels, /premiere, /narrar ou "editar este vídeo".
 ---
 
 # Minha Máquina de Edição
@@ -12,6 +12,7 @@ Use os scripts instalados em `~/.minha-maquina/scripts/`:
 - `cortes.py` — monta a lista de cortes (não altera o vídeo).
 - `exportar.py` — corta, enquadra e coloca legendas com o FFmpeg.
 - `premiere.py` — gera `premiere.xml` para abrir no Adobe Premiere (um vídeo cortado ou todos os arquivos de uma pasta; sincroniza áudios separados pelo som).
+- `narrar.py` — narração com voz artificial (edge-tts): gera `edit/narracao.mp3` e, com `--video`, o vídeo com a narração.
 
 No Windows os scripts ficam em `%USERPROFILE%\.minha-maquina\scripts\`.
 Use `python` (Windows) ou `python3` (Mac/Linux) para rodar. Se o caminho
@@ -39,9 +40,11 @@ pasta do usuário.
 1. Confira as ferramentas:
    - `ffmpeg -version` (o FFmpeg precisa estar no PATH; ele traz o `ffprobe`).
    - `python -c "import faster_whisper; print('ok')"`.
+   - `python -c "import edge_tts; print('ok')"` (só para narração, Fluxo 5).
    Se faltar o FFmpeg: `winget install Gyan.FFmpeg` (Windows) ou
    `brew install ffmpeg` (Mac). Se faltar o faster-whisper:
-   `python -m pip install faster-whisper`.
+   `python -m pip install faster-whisper`. Se faltar o edge-tts:
+   `python -m pip install edge-tts`.
 2. Ache o vídeo. Se o usuário não disse qual, procure em `bruto/` arquivos
    `*.mp4`, `*.mov`, `*.mkv`, `*.m4v`, `*.webm`. Se houver mais de um,
    pergunte qual usar. Guarde o caminho como VIDEO.
@@ -69,7 +72,8 @@ existem).
 5. Informe os arquivos: `edit/final.mp4`, `edit/legendas.srt`.
 6. Ofereça ajustes: trocar o estilo, gerar em 9:16 (`--formato vertical`),
    ou só o arquivo .srt (`--so-srt`). Se o usuário quiser mexer no Premiere,
-   ofereça o fluxo Premiere (Fluxo 4).
+   ofereça o fluxo Premiere (Fluxo 4). Se quiser uma narração com voz
+   artificial, ofereça o Fluxo 5 (Narração).
 
 ## Fluxo 2 — Limpar (`/limpar`)
 
@@ -97,7 +101,8 @@ vídeo cortado (com ou sem legenda).
    Se quiser legenda (padrão do `/limpar` é sem): acrescente
    `--legendas --transcricao edit/transcricao.json`.
 6. Informe o resultado: `edit/final.mp4` e a nova duração. Se o usuário
-   quiser mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4).
+   quiser mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4). Se quiser
+   uma narração com voz artificial, ofereça o Fluxo 5 (Narração).
 
 ## Fluxo 3 — Reels (`/reels`)
 
@@ -115,7 +120,8 @@ cortes e a legenda animada em destaque.
 5. Informe o resultado: `edit/final.mp4` (1080x1920) e `edit/legendas.srt`.
 6. Diga que as animações (títulos, cartões, palavras-chave animadas) ficam
    para a próxima fase, ainda não instalada nesta versão. Se o usuário quiser
-   mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4).
+   mexer no Premiere, ofereça o fluxo Premiere (Fluxo 4). Se quiser uma
+   narração com voz artificial, ofereça o Fluxo 5 (Narração).
 
 ## Fluxo 4 — Premiere (`/premiere`)
 
@@ -151,6 +157,43 @@ e levar todos os arquivos dela para o Premiere.
    mídia, aponte para a pasta original.
 6. Se der erro de pasta sem arquivos, confira o caminho; o próprio script
    lista as extensões aceitas.
+
+## Fluxo 5 — Narração (`/narrar`)
+
+Quando o usuário quer uma narração com voz artificial, ou uma voz lendo um
+texto por cima do vídeo. O `narrar.py` usa a biblioteca edge-tts, que precisa
+de internet e manda o texto para o serviço online de leitura da Microsoft.
+Avise isso se o texto for confidencial.
+
+1. Confira o edge-tts: `python -c "import edge_tts; print('ok')"`. Se faltar:
+   `python -m pip install edge-tts`.
+2. Pegue o texto da narração:
+   - Se o usuário passou o texto na conversa, salve em `edit/roteiro.txt` (UTF-8)
+     e use `--texto-arquivo edit/roteiro.txt`.
+   - Se ele já tem um roteiro na pasta, use o caminho dele com `--texto-arquivo`.
+   - Se não estiver claro o que a voz deve falar, pergunte. Não invente conteúdo.
+3. Gere o áudio (voz padrão: feminina, `pt-BR-FranciscaNeural`):
+   `python ~/.minha-maquina/scripts/narrar.py --texto-arquivo edit/roteiro.txt`
+   O áudio fica em `edit/narracao.mp3`. Voz masculina:
+   `--voz pt-BR-AntonioNeural`. Para ver as vozes: `--listar-vozes` (ou
+   `--idioma todos`). Ajustes: `--velocidade 10` (mais rápido),
+   `--velocidade -15` (mais devagar), `--tom -10` (mais grave),
+   `--volume-voz 20` (mais alto).
+4. Se o usuário quer a narração no vídeo, use o que ele pediu (ou o padrão):
+   - `--modo misturar` (padrão): narração por cima do som original, que abaixa
+     `--volume-original -12` dB. `--modo substituir`: tira o som original e
+     fica só a narração.
+   - `--inicio SEG`: segundo do vídeo em que a narração começa (padrão 0).
+   - Use o `edit/final.mp4` já cortado, se existir; senão, o vídeo em `bruto/`.
+   - A saída não pode ser o mesmo arquivo do vídeo; use o padrão
+     `edit/final_narrado.mp4`.
+   Rode:
+   `python ~/.minha-maquina/scripts/narrar.py --texto-arquivo edit/roteiro.txt --video edit/final.mp4 --modo misturar --inicio 0 --saida edit/final_narrado.mp4`
+5. Informe: onde ficou `edit/narracao.mp3` (e `edit/final_narrado.mp4`, se
+   gerou), a voz usada, a duração da narração e a do vídeo. Se aparecer
+   `AVISO` de narração maior que o vídeo, avise que o fim foi cortado.
+6. Se der erro do edge-tts, confira a internet e o nome da voz; tente de novo
+   ou escolha outra voz.
 
 ## Coisas que o `exportar.py` já faz sozinho
 
