@@ -17,6 +17,7 @@ originais. O projeto não copia arquivos nem instruções de terceiros.
 | `/reels` | Corta as pausas e gera um vídeo vertical 1080x1920 com legenda em destaque. | `edit/final.mp4` (9:16) |
 | `/premiere` | Gera um XML para abrir no Adobe Premiere com todos os arquivos de uma pasta (ou um vídeo já cortado). Sincroniza áudios separados pelo som. | `edit/premiere.xml` ou `PASTA/edit/premiere.xml` |
 | `/narrar` | Cria uma narração com voz artificial (edge-tts) e, se quiser, coloca no vídeo. | `edit/narracao.mp3` e `edit/final_narrado.mp4` |
+| `/documentario` | Corta as pausas e deixa o vídeo com cara de documentário: visual de filme, colagem de papel rasgado animada na abertura e nos capítulos, legenda Inter Bold branca com borda preta. | `edit/final.mp4` |
 
 Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 "tira o trecho onde eu erro a palavra X", "corta do minuto 1:10 até 1:25".
@@ -66,10 +67,10 @@ bash instalar.sh
 O instalador:
 
 1. Confere o FFmpeg, o Python, o faster-whisper e o edge-tts (e tenta instalar o que falta).
-2. Copia os scripts para `~/.minha-maquina/scripts` (Windows: `%USERPROFILE%\.minha-maquina\scripts`).
-3. Copia os comandos `/legendas`, `/limpar`, `/reels`, `/premiere` e `/narrar`
-   e a skill `maquina-de-edicao` para `~/.config/opencode/` (o assistente acha
-   essa pasta sozinho em qualquer pasta de vídeo).
+2. Copia os scripts para `~/.minha-maquina/scripts` (Windows: `%USERPROFILE%\.minha-maquina\scripts`) e baixa a fonte Inter Bold (67 KB) para `~/.minha-maquina/fonts`.
+3. Copia os comandos `/legendas`, `/limpar`, `/reels`, `/premiere`, `/narrar` e
+   `/documentario` e a skill `maquina-de-edicao` para `~/.config/opencode/` (o
+   assistente acha essa pasta sozinho em qualquer pasta de vídeo).
 4. Se existir a pasta `~/.claude`, instala lá também, para o Claude Code.
 
 Para atualizar, rode `git pull` e o instalador de novo.
@@ -79,12 +80,13 @@ Para atualizar, rode `git pull` e o instalador de novo.
 1. Crie uma pasta para cada vídeo, por exemplo `Videos/MeuReels`, e coloque a
    gravação dentro dela na pasta `bruto/`.
 2. Abra o terminal nessa pasta e rode `opencode`.
-3. Digite `/reels`, `/legendas`, `/limpar`, `/premiere` ou `/narrar`. Exemplos:
+3. Digite `/reels`, `/legendas`, `/limpar`, `/premiere`, `/narrar` ou `/documentario`. Exemplos:
    - `/reels`
    - `/legendas bruto/gravacao.mp4`
    - `/limpar corta as pausas e tira o trecho que eu falo "então né"`
    - `/premiere C:\Videos\MeusClipes`
    - `/narrar leia este texto por cima do vídeo: "Hoje eu vou mostrar três dicas..."`
+   - `/documentario o título é "A história do café" e o capítulo "PARTE 1" entra em 0:45`
 4. O assistente transcreve, mostra os cortes e espera a sua confirmação.
    Depois de dizer "pode exportar", ele gera `edit/final.mp4`.
 
@@ -163,6 +165,36 @@ python scripts/narrar.py --texto-arquivo edit/roteiro.txt --voz pt-BR-AntonioNeu
   --video edit/final.mp4 --modo misturar --inicio 0 --saida edit/final_narrado.mp4
 ```
 
+## Estilo documentário com colagem
+
+O `/documentario` (ou as opções `--visual documentario` e `--estilo documentario`
+do `exportar.py`) deixam a edição com cara de documentário:
+
+- **Visual de filme**: cor um pouco desbotada e mais quente, contraste maior,
+  vinheta nos cantos, grão de filme animado e barras pretas em cima e embaixo
+  (só em vídeo deitado; dá para tirar com `--sem-barras`).
+- **Colagem animada**: na abertura (padrão: 3 s) entram pedaços de papel
+  rasgado (creme, mostarda, teal) e fitas adesivas, com sombra, que deslizam,
+  balançam e somem. O título (`--titulo "..."`) fica no papel principal.
+  Capítulos (`--capitulo "PARTE 1@12.5"`) viram tiras de papel rasgado com o
+  texto, no segundo indicado. `--intro 0` tira a abertura.
+- **Legenda**: o estilo `documentario` usa a fonte **Inter Bold** (fonte livre,
+  licença Open Font License; o instalador baixa uma vez, 67 KB, e o script
+  também baixa sozinho se faltar), branca com borda preta, na parte de baixo
+  do vídeo.
+- Funciona no formato original e no vertical (9:16). No vertical as barras
+  não aparecem.
+- Os papéis são desenhados pelo próprio Python; não precisa instalar nada novo.
+- Sem internet e sem a fonte, o script avisa e usa Arial.
+
+No terminal, sem o assistente:
+
+```bash
+python scripts/exportar.py bruto/gravacao.mp4 --legendas --transcricao edit/transcricao.json \
+  --estilo documentario --visual documentario --titulo "A HISTORIA DO CAFE" \
+  --capitulo "PARTE 1@12.5" --capitulo "PARTE 2@40" --saida edit/final.mp4
+```
+
 ## Estrutura de pastas
 
 Cada vídeo:
@@ -191,6 +223,7 @@ Este repositório:
   commands/reels.md         <- /reels
   commands/premiere.md      <- /premiere
   commands/narrar.md        <- /narrar
+  commands/documentario.md  <- /documentario
   skills/maquina-de-edicao/SKILL.md   <- regras e passo a passo do assistente
 scripts/
   comum.py                  <- funções de tempo e JSON
@@ -199,6 +232,8 @@ scripts/
   exportar.py               <- FFmpeg: cortar, enquadrar, legendar, exportar
   premiere.py               <- XML para o Adobe Premiere (vídeo ou pasta, com sincronia de áudio)
   narrar.py                 <- narração com voz artificial (edge-tts) e vídeo com narração
+  colagem.py                <- papéis rasgados e título/capítulos do visual documentário
+fonts/LEIA-ME.txt           <- explica a fonte Inter (baixada pelo instalador/script)
 instalar.sh / instalar.ps1  <- instalação para o seu usuário
 AGENTS.md                   <- guia curto para quem for mexer no código
 ```
@@ -222,6 +257,9 @@ AGENTS.md                   <- guia curto para quem for mexer no código
 5. `narrar.py` gera a narração em MP3 com o edge-tts e, com `--video`, junta a
    voz ao vídeo com o FFmpeg (misturando com o som original ou trocando por
    ela).
+6. `colagem.py` (usado pelo `exportar.py` com `--visual documentario`) desenha
+   os papéis rasgados em PNG e o título/capítulos em ASS; o FFmpeg aplica o
+   visual de filme e anima os papéis por cima do vídeo.
 
 Os scripts também funcionam sozinhos, sem IA. Exemplo:
 
@@ -268,12 +306,18 @@ Use `--help` em cada script para ver todas as opções.
 - **A narração passou do fim do vídeo**: o script avisa e corta o resto. Se
   quiser a fala inteira, diminua `--velocidade` (ex.: `--velocidade -10`),
   comece antes (`--inicio 0`) ou use um vídeo mais longo.
+- **A legenda do estilo documentário saiu em Arial**: a fonte Inter não estava
+  disponível e não deu para baixar (sem internet?). Conecte-se e exporte de
+  novo, ou rode o instalador de novo. Sem a fonte, o script usa Arial.
+- **`--capitulo` deu erro**: use o formato `TEXTO@SEG`, por exemplo
+  `"PARTE 1@12.5"`.
 
 ## Créditos e licença
 
 Feito para uso pessoal. Licença MIT (veja `LICENSE`).
 
 Usa por baixo: [FFmpeg](https://ffmpeg.org/), [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
-[edge-tts](https://github.com/rany2/edge-tts), [OpenCode](https://opencode.ai) e o modelo
+[edge-tts](https://github.com/rany2/edge-tts), [OpenCode](https://opencode.ai), a fonte
+[Inter](https://rsms.me/inter/) (fonte livre, licença SIL Open Font License) e o modelo
 DeepSeek V4.1 Flash 1214 da DeepSeek.
 Esses projetos e o modelo têm suas próprias licenças e termos.
