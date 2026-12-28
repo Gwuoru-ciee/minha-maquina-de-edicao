@@ -15,6 +15,7 @@ originais. O projeto não copia arquivos nem instruções de terceiros.
 | `/legendas` | Transcreve a fala e coloca legenda no vídeo. | `edit/final.mp4` e `edit/legendas.srt` |
 | `/limpar` | Corta pausas, erros e trechos ruins. Sem legenda, a não ser que você peça. | `edit/final.mp4` cortado |
 | `/reels` | Corta as pausas e gera um vídeo vertical 1080x1920 com legenda em destaque. | `edit/final.mp4` (9:16) |
+| `/premiere` | Gera um XML para abrir no Adobe Premiere com todos os arquivos de uma pasta (ou um vídeo já cortado). | `edit/premiere.xml` ou `PASTA/edit/premiere.xml` |
 
 Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 "tira o trecho onde eu erro a palavra X", "corta do minuto 1:10 até 1:25".
@@ -24,6 +25,7 @@ Você também pode pedir em texto normal: "corta as pausas desse vídeo",
 - Animações, títulos e cartões sobre o vídeo (próxima fase, com HyperFrames).
 - Efeitos sonoros e música.
 - Tela dividida, imagens na frente, palavras atrás da cabeça.
+- Projeto `.prproj` do Premiere (a máquina gera um XML que o Premiere importa; veja abaixo).
 
 ## Requisitos
 
@@ -63,7 +65,7 @@ O instalador:
 
 1. Confere o FFmpeg, o Python e o faster-whisper (e tenta instalar o que falta).
 2. Copia os scripts para `~/.minha-maquina/scripts` (Windows: `%USERPROFILE%\.minha-maquina\scripts`).
-3. Copia os comandos `/legendas`, `/limpar` e `/reels` e a skill
+3. Copia os comandos `/legendas`, `/limpar`, `/reels` e `/premiere` e a skill
    `maquina-de-edicao` para `~/.config/opencode/` (o assistente acha essa pasta
    sozinho em qualquer pasta de vídeo).
 4. Se existir a pasta `~/.claude`, instala lá também, para o Claude Code.
@@ -75,15 +77,45 @@ Para atualizar, rode `git pull` e o instalador de novo.
 1. Crie uma pasta para cada vídeo, por exemplo `Videos/MeuReels`, e coloque a
    gravação dentro dela na pasta `bruto/`.
 2. Abra o terminal nessa pasta e rode `opencode`.
-3. Digite `/reels`, `/legendas` ou `/limpar`. Exemplos:
+3. Digite `/reels`, `/legendas`, `/limpar` ou `/premiere`. Exemplos:
    - `/reels`
    - `/legendas bruto/gravacao.mp4`
    - `/limpar corta as pausas e tira o trecho que eu falo "então né"`
+   - `/premiere C:\Videos\MeusClipes`
 4. O assistente transcreve, mostra os cortes e espera a sua confirmação.
    Depois de dizer "pode exportar", ele gera `edit/final.mp4`.
 
 A primeira transcrição baixa o modelo do whisper (algumas centenas de MB) e
 demora mais. As próximas são mais rápidas.
+
+## Abrir no Adobe Premiere Pro
+
+O `/premiere` gera um arquivo `premiere.xml` (Final Cut Pro 7 XML). Ele não é
+um projeto `.prproj`: o Premiere não abre XML com duplo clique. O jeito certo
+é **Arquivo > Importar** (`File > Import`) e escolher o XML. O Premiere monta
+uma sequência editável, com os cortes já feitos.
+
+- **Pasta inteira**: você dá o caminho de uma pasta e o script pega todos os
+  vídeos, áudios e imagens dela e das subpastas (menos a pasta `edit/`), em
+  ordem de nome. Tudo entra numa sequência só, um arquivo depois do outro. O
+  XML fica em `PASTA/edit/premiere.xml`. Fotos ficam 5 s cada (dá para mudar
+  com `--duracao-imagem`).
+- **Um vídeo já cortado**: com `--cortes edit/cortes.json`, a sequência sai
+  cortada. Com `--transcricao edit/transcricao.json`, cada legenda vira um
+  marcador na linha do tempo. O XML fica em `edit/premiere.xml`.
+- O XML guarda o caminho dos arquivos originais. Não mova nem renomeie os
+  arquivos antes de importar. Se o Premiere pedir para localizar a mídia,
+  aponte para os arquivos originais.
+- Extensões que entram: mp4, mov, mkv, m4v, webm, avi, mts, mxf, mpg, wmv,
+  mp3, wav, m4a, aac, flac, ogg, png, jpg.
+
+No terminal, sem o assistente:
+
+```bash
+python scripts/premiere.py "C:/Videos/MeusClipes"
+python scripts/premiere.py bruto/gravacao.mp4 --cortes edit/cortes.json \
+  --transcricao edit/transcricao.json --saida edit/premiere.xml
+```
 
 ## Estrutura de pastas
 
@@ -98,6 +130,7 @@ MeuReels/
     legendas.srt
     legendas.ass
     final.mp4
+    premiere.xml            <- XML para importar no Adobe Premiere
 ```
 
 Este repositório:
@@ -107,12 +140,14 @@ Este repositório:
   commands/legendas.md      <- /legendas
   commands/limpar.md        <- /limpar
   commands/reels.md         <- /reels
+  commands/premiere.md      <- /premiere
   skills/maquina-de-edicao/SKILL.md   <- regras e passo a passo do assistente
 scripts/
   comum.py                  <- funções de tempo e JSON
   transcrever.py            <- fala -> texto com tempos de cada palavra
   cortes.py                 <- monta a lista de cortes
   exportar.py               <- FFmpeg: cortar, enquadrar, legendar, exportar
+  premiere.py               <- XML para o Adobe Premiere (vídeo ou pasta inteira)
 instalar.sh / instalar.ps1  <- instalação para o seu usuário
 AGENTS.md                   <- guia curto para quem for mexer no código
 ```
@@ -128,6 +163,10 @@ AGENTS.md                   <- guia curto para quem for mexer no código
    formato pedido sem distorcer (sobra preto, se precisar), gera
    `edit/legendas.srt` e queima a legenda no vídeo com o filtro `ass` do
    FFmpeg. O tempo das legendas é ajustado ao vídeo cortado.
+4. `premiere.py` monta o XML do Premiere (Final Cut Pro 7 XML). Com uma pasta,
+   ele lê todos os arquivos de mídia e coloca um depois do outro. Com um vídeo
+   e `--cortes`, ele usa os mesmos trechos que ficam e transforma cada legenda
+   em marcador.
 
 Os scripts também funcionam sozinhos, sem IA. Exemplo:
 
@@ -153,6 +192,11 @@ Use `--help` em cada script para ver todas as opções.
 - **Legenda fora do centro ou cortada**: use o formato vertical ou quadrado
   do próprio script; ele calcula o tamanho da fonte pela largura do vídeo.
 - **Nada de fala no vídeo**: as legendas ficam vazias; exporte sem legenda.
+- **O Premiere não abriu o `premiere.xml` com duplo clique**: ele não é um
+  `.prproj`. Use Arquivo > Importar (`File > Import`).
+- **O Premiere não achou a mídia do XML**: os arquivos saíram do lugar ou
+  foram renomeados. Deixe-os onde estavam ou aponte para eles quando o
+  Premiere pedir.
 
 ## Créditos e licença
 
